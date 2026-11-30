@@ -106,6 +106,10 @@
       "canonicalSha256": "be2b45da15915dc6064e976ebaed9ffec817bc198b3d4aa7506d424430b8d94c",
       "exportSha256": "be2b45da15915dc6064e976ebaed9ffec817bc198b3d4aa7506d424430b8d94c"
     },
+    "crb/codex/cdp/native_worktree.js": {
+      "canonicalSha256": "762429b1df5a3757883132b2d4658ef392342cb34ceee683d87b312c56f22886",
+      "exportSha256": "762429b1df5a3757883132b2d4658ef392342cb34ceee683d87b312c56f22886"
+    },
     "crb/codex/cdp/navigate_probe.js": {
       "canonicalSha256": "7f509eb8dc18bf2c246d1117cd08fd5bc9ee724c1b1b85dc9aa0bf9f56bcd759",
       "exportSha256": "7f509eb8dc18bf2c246d1117cd08fd5bc9ee724c1b1b85dc9aa0bf9f56bcd759"
@@ -379,8 +383,8 @@
       "exportSha256": "012ffcf6c3299a95546ca5fba618cef59bf25a8d3ea4020d1a5c20b4f22f76a2"
     },
     "crb/terminal/windows_pty.py": {
-      "canonicalSha256": "91532377ee27ca0a42bb4d00f1f95cdc7c5f5a98165c37ef6c042f059590e7c0",
-      "exportSha256": "e4efeede22275295b2dd5952acd3d709c666997b16c29aa1c40ad6dd94fa94e1"
+      "canonicalSha256": "842d17364cdb8a68b4600339421da61348481c443bf503f00a938b8748f85eb3",
+      "exportSha256": "03151856a965f42eb7b042cf535e499531591fe4d0d47693f97d265c13f0d25c"
     },
     "crb/updates/__init__.py": {
       "canonicalSha256": "012ffcf6c3299a95546ca5fba618cef59bf25a8d3ea4020d1a5c20b4f22f76a2",
@@ -407,8 +411,8 @@
       "exportSha256": "b3e2d8c42763030deccb2df00f18ca252bec9792098fefcaa4c34300af299a33"
     },
     "desktop_client/__init__.py": {
-      "canonicalSha256": "a1df360915c373a67c7b58fb8ae7530927ac4115ccaa97a5655cac049f58453c",
-      "exportSha256": "251e5e62920657bdfec2db536e576a9cb5b86ff5a6d57b97bbef50fe55e76d20"
+      "canonicalSha256": "24dd9f75ae22d8b6cdb0b4b1b4770a575a4a362f27b5efb84ac0be7a7941af31",
+      "exportSha256": "ccb6fb0665b8a37049b271753c56f79d57c24985bad0b352c188e70118ac262f"
     },
     "desktop_client/acceptance.py": {
       "canonicalSha256": "89dee34346aa1d650e9aeeb009c77c972108009e2e3a4678c3e5cf00e1fe320c",
@@ -1005,11 +1009,7 @@
     "web/vendor/xterm.js": {
       "canonicalSha256": "14903579ff54664cd72f8e8699e6961a6272c21863ec1c3b118cdc8af5d4a972",
       "exportSha256": "14903579ff54664cd72f8e8699e6961a6272c21863ec1c3b118cdc8af5d4a972"
-    },
-    "crb/codex/cdp/native_worktree.js": {
-      "canonicalSha256": "762429b1df5a3757883132b2d4658ef392342cb34ceee683d87b312c56f22886",
-      "exportSha256": "762429b1df5a3757883132b2d4658ef392342cb34ceee683d87b312c56f22886"
     }
   },
-  "releaseVersionOverride": "0.6.105"
+  "releaseVersionOverride": "0.6.106"
 }

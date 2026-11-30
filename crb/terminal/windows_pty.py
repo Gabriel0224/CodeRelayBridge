@@ -7,7 +7,8 @@ class WindowsPtyProcess:
     def __init__(self, argv, rows, cols, *, cwd=None, env=None):
         from winpty import PtyProcess
         from winpty.enums import Backend
-        self.pty = PtyProcess.spawn(list(argv), cwd=cwd, env=env, dimensions=(rows, cols), backend=Backend.ConPTY)
+        self.args = list(argv)
+        self.pty = PtyProcess.spawn(self.args, cwd=cwd, env=env, dimensions=(rows, cols), backend=Backend.ConPTY)
         self.pid = self.pty.pid
 
     def read(self):
