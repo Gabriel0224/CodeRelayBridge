@@ -9,7 +9,7 @@ def open_side_chat(process, parent):
     from Xlib.ext import res, xfixes
     from Xlib.protocol import event
     expected = ('codex://threads/' + str(UUID(parent))).encode('ascii')
-    if os.environ.get('XDG_SESSION_TYPE') == 'wayland' or not os.environ.get('DISPLAY'):
+    if not os.environ.get('DISPLAY'):
         raise RuntimeError('当前 Linux 显示会话无法核对原 Codex 窗口')
     try:
         connection = display.Display()

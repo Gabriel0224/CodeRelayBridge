@@ -208,17 +208,6 @@ class LinuxSharedDesktop(LinuxDesktopQueue):
         turn = self.owner.request('turn/start', {'threadId': tid, 'clientUserMessageId': cid, 'input': inputs})['turn']
         return {'ok': True, 'turnId': str(uuid.UUID(turn['id'])), 'clientUserMessageId': cid, 'threadId': tid}
 
-    def queue_rows(self, tid):
-        return self.owner.request('thread/queue/list', {'threadId': tid})['data']
-
-    def public_queue(self, tid):
-        rows = []
-        for row in self.queue_rows(tid):
-            inputs = row['input']
-            files = [item for item in inputs if item.get('type') != 'text']
-            rows.append({'id': row['clientUserMessageId'], 'text': '\n'.join((item.get('text', '') for item in inputs if item.get('type') == 'text')), 'attachments': [{'kind': 'image' if item['type'] in ('image', 'localImage') else 'file', 'name': item.get('name') or '附件'} for item in files], 'canEdit': not files})
-        return rows
-
     def execute(self, command):
         action, tid = (command['action'], command['thread'])
         if action in self.form_actions:
@@ -270,20 +259,7 @@ class LinuxSharedDesktop(LinuxDesktopQueue):
         if action == 'resolve_request':
             return self.live.respond(tid, json.loads(raw or '{}'))
         if action in ('send', 'steer'):
-            try:
-                payload = json.loads(raw)
-            except ValueError:
-                payload = None
-            message, files = (raw, [])
-            if isinstance(payload, dict) and payload.get('relayMessageVersion') == 1:
-                message, files = (payload.get('text', ''), payload.get('attachments', []))
-            if not isinstance(message, str) or len(message) > 32000:
-                raise ValueError('消息长度无效')
-            inputs = [{'type': 'text', 'text': message}] if message.strip() else []
-            attachments, _ = self.agent.resolve_uploaded_inputs(tid, files)
-            inputs.extend(attachments)
-            if not inputs:
-                raise ValueError('请输入消息或添加附件')
+            inputs = self.message_inputs(tid, raw)
             return self.send_inputs(tid, str(uuid.UUID(command['id'])), inputs, action)
         if action == 'stop_turn':
             latest = self.owner.request('thread/turns/list', {'threadId': tid, 'limit': 1, 'itemsView': 'summary', 'sortDirection': 'desc'})['data']
@@ -303,24 +279,4 @@ class LinuxSharedDesktop(LinuxDesktopQueue):
             result = self.owner.request('thread/queue/start', {'threadId': tid, 'queuedSubmissionId': by_id[key]['id']})
             turn_id = str(uuid.UUID(result['turn']['id']))
             return {'ok': True, 'messageId': key, 'turnId': turn_id, 'threadId': tid, 'resumed': action == 'queue_resume', 'sentNow': action == 'queue_send_now', 'pending': False}
-        if action == 'queue_reorder':
-            ids = payload.get('messageIds')
-            if not isinstance(ids, list) or len(ids) != len(by_id) or set(ids) != set(by_id):
-                raise ValueError('队列已变化，请刷新后重试')
-            self.owner.request('thread/queue/reorder', {'threadId': tid, 'queuedSubmissionIds': [by_id[i]['id'] for i in ids]})
-        else:
-            row = by_id.get(payload.get('messageId'))
-            if not row:
-                raise ValueError('消息已移出队列')
-            params = {'threadId': tid, 'queuedSubmissionId': row['id']}
-            if action == 'queue_delete':
-                if not self.owner.request('thread/queue/delete', params).get('deleted'):
-                    raise RuntimeError('原 App 未确认删除')
-            else:
-                text = payload.get('text')
-                if not isinstance(text, str) or not text.strip() or len(text) > 32000 or any((i['type'] != 'text' for i in row['input'])):
-                    raise ValueError('只支持编辑有效的纯文字队列消息')
-                confirmed = self.owner.request('thread/queue/update', {**params, 'input': [{'type': 'text', 'text': text}]})
-                if confirmed['queuedSubmission']['id'] != row['id']:
-                    raise RuntimeError('队列回执不匹配')
-        return {'ok': True, 'threadId': tid}
+        return self.edit_queue(tid, action, payload, by_id)

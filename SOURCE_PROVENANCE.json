@@ -47,8 +47,8 @@
       "exportSha256": "f990ebeff261a7ae126d724f53da7f88b63e7c4a901c7fbfae14021e4df1312f"
     },
     "THIRD_PARTY_NOTICES.md": {
-      "canonicalSha256": "b0c950cc3d9315850122a12d98bbffc3d0b2c4b9b84639fa411b39e024a46ac8",
-      "exportSha256": "b0c950cc3d9315850122a12d98bbffc3d0b2c4b9b84639fa411b39e024a46ac8"
+      "canonicalSha256": "2a4dbc9c42df9c14a633cd6fd15f31d894dbf12075cbd322724bf94e2f2814c3",
+      "exportSha256": "2a4dbc9c42df9c14a633cd6fd15f31d894dbf12075cbd322724bf94e2f2814c3"
     },
     "UPDATES.md": {
       "canonicalSha256": "5189a078d62bb22abbd233d18a0c0595192c8a1406631afc890bbbccfffbf801",
@@ -63,8 +63,8 @@
       "exportSha256": "012ffcf6c3299a95546ca5fba618cef59bf25a8d3ea4020d1a5c20b4f22f76a2"
     },
     "crb/codex/agent.py": {
-      "canonicalSha256": "1783fb2ef8fb69bf3e038566c0365adc37942bbc23e55a97d77f34ced7faa8e5",
-      "exportSha256": "41f2d8b9d014ed0a639f90ec3587a9a96f48062a4ba74f692ab924076dfa89bc"
+      "canonicalSha256": "0236efeb4c987bbb290d50becf68e5bfe33c6a564f3d6c7658d87400c580f2e8",
+      "exportSha256": "8a05ab46c85a35612c23fed76bc8e07eb5b901a6ebb66235b704b819a5e358a2"
     },
     "crb/codex/conversation.py": {
       "canonicalSha256": "684b4458d06bae542dca7dd12f1d9a57c967c11ed95398132be5400fdced6e35",
@@ -83,12 +83,12 @@
       "exportSha256": "77be3b3c283165f05bda5ca8ff08637e2aaab7e195541a1a35241a5e3ee432d5"
     },
     "crb/codex/linux_desktop_queue.py": {
-      "canonicalSha256": "226610dbd17830bc531a0e94a6e5a8bbc63d4811a0cafcf79404743669abd389",
-      "exportSha256": "53d8af333d0a614049fbfa2ed25c24e45b7a919418ea5015478e2e55ca852622"
+      "canonicalSha256": "fa6f1a22dc028f5a4e4057ba413feac0f83c1089ed85c87c748b37f24905ef12",
+      "exportSha256": "aab003825a2d36e9ddd518f2ae17a466f88fd20ef14882b325cf7bc69eba9260"
     },
     "crb/codex/linux_foreground_forms.py": {
-      "canonicalSha256": "22991faa23279cb56cee74814ce172e5c7991ce6ac587004b9be2058df72b921",
-      "exportSha256": "2a99b920a21a157bb89cabd3f50f1af694ce95c2246faa280f818e2fb5b0db47"
+      "canonicalSha256": "5c822795a8bbfff10b7fc01e4d3f527961c2b324d213820dba009099369afbd7",
+      "exportSha256": "083b12d57c2fdb3399ce53ae764e9a4e6d03c9ef437cd99d43f735c1dad904f5"
     },
     "crb/codex/linux_live_items.py": {
       "canonicalSha256": "161f176f1310962d1b06ff310b3870a33503379dd7b278441c2546cb87f1c930",
@@ -99,32 +99,40 @@
       "exportSha256": "cdfb90a12f7a894a09f62536f15ede82cf65706dbc5aeb95df7b5ef2d95445c5"
     },
     "crb/codex/linux_panel_actions.py": {
-      "canonicalSha256": "432760d058ff22ed69235845855863262e69522594ad9f23fa660c060ad2f8cd",
-      "exportSha256": "f7475e8edef2b0b68c9ccd6ef95bc81d182161cc6cff8a8ad2ebc5c92dfe4038"
+      "canonicalSha256": "6a58e13dc2982b1108616b2e3fe5b86d013a1b9bea813befacd03c19cb9b016c",
+      "exportSha256": "741f5a7b611d19fa143c1edfbbc9681512784a69b5247eccc563231fec8e7b76"
     },
     "crb/codex/linux_question_window.py": {
-      "canonicalSha256": "3aaf1db667aeeb1c7155018b92bf476c13fc77dc525025d97697a81637286df9",
-      "exportSha256": "3035aa96ad75467a0e4aced8decd621d906dcbac2bd34e84ee7882798630f0fd"
+      "canonicalSha256": "18785a1b6919bf99c8e3b35ae2523e04ea0cf5cb9d55708dd7e93822119ba2a7",
+      "exportSha256": "ccbea2bc63aadb8014fcfa380f9dcd01f42946078f85ef0bf478f97329893736"
     },
     "crb/codex/linux_shared_desktop.py": {
-      "canonicalSha256": "6d98a4e6abebb4dd0aaef56c262407d632195c08680ad4653582c7d864b11349",
-      "exportSha256": "01b10f192e40816f62fe6da1d3ef253d3f50392695609ac86c443ba43fafbdf5"
+      "canonicalSha256": "bab9143264f8ace46e5250fa7fd993b55ca8e1a49413ca0239f78257feb38c56",
+      "exportSha256": "183e2a8812f3444763b23c2910ded8437b27d5d677091c4e6d7739eda5e97e26"
+    },
+    "crb/codex/linux_side_window.py": {
+      "canonicalSha256": "a83ff37e2d1631cd9998433006b3c403ea6826b714f52afb7efe91cadb0c7219",
+      "exportSha256": "da928ac3069694752c4f2e29cfb3c2cec050bdb1144f5e054c2cb56d7ff2d3de"
+    },
+    "crb/codex/linux_stock_desktop.py": {
+      "canonicalSha256": "bf87fc82d572e2c6e00692c109f0c58f7785131f3c7b2505b6c5a80a99d207f5",
+      "exportSha256": "26bbebbb7e856837b9e7f5998906791a1fcb55578b8550f15d576a503057cd47"
     },
     "crb/codex/mac_side_chat.py": {
       "canonicalSha256": "f32c0dad6c4ab64dd7bf5cede05b330944cdc5157370d18d2f4695ac8bc19226",
       "exportSha256": "84a949a22bee271f3eeb7ab8e3a61f6cb824a5697c63eb0b9c5699d6fb6f0d38"
     },
     "crb/codex/native_features.py": {
-      "canonicalSha256": "5e3b50c7719f068263c8afb6856e95bf643b2b459fcb96704b8c78826a82de28",
-      "exportSha256": "236977a5931b4132ac0c989ea4014276644e5540187f2e82fecf33e1687938d4"
+      "canonicalSha256": "c65226492f1297769c8b618f018bb057433d6200dd35249c25fa72c8fd82e8e6",
+      "exportSha256": "e2ea24e59b21dbfd842c85312fe60b5301a52a5a547a5d293d7c28d9f385e86a"
     },
     "crb/codex/native_history.py": {
       "canonicalSha256": "b73a7d3f51e6e3d3213c07f6d1ea6c990a7944e6c4d70111196ace9a20a4f5a1",
       "exportSha256": "7133c7d609d1a3b2697fef0640c787e394b037bb2ca20460ded4c3df3c6a4949"
     },
     "crb/codex/native_queue_owner.py": {
-      "canonicalSha256": "130a40d7c2c9642930384d9fdf778164b675df4cbaf30df365fe43766050305a",
-      "exportSha256": "6577bcb6a1e97969c627c5b732ae625b622df096b2c1a6a0a3e099305f2382f3"
+      "canonicalSha256": "8ce6602541cf15f7a6157b8d0bfa1ce9694d69f24f2998d28617285b227a4720",
+      "exportSha256": "a9dc278dca7b49a4a627301a3701736c1b4274fe2f0a9b07cf73ea0a91348a63"
     },
     "crb/codex/native_sidebar.py": {
       "canonicalSha256": "2fe8abc867f4189d569004d36b7747e6ff4e703d90de9fbbe1b257c18177e08d",
@@ -163,8 +171,8 @@
       "exportSha256": "d23cc8601c88d97b5f8ad8625d28ce5de21d1e8e2a60afde5a951d733ca01069"
     },
     "crb/codex/stock_desktop_queue.py": {
-      "canonicalSha256": "ee13b020e69b415674597f63da5248a9b5c038f63ab0b06b87ec0c86b4bb0fcd",
-      "exportSha256": "255c342e464be22514a738732b65bc44c735ef82ddc6393417dceb92cd7582f6"
+      "canonicalSha256": "886f79bc0a13c2bef49d4a13fc26e011167649cbeb91f9a031896e6860cc8ec7",
+      "exportSha256": "e98a3aee5b373b9d6674cd37cd8cf9d8c04c5a55c0a616a6f9a744e2988298b8"
     },
     "crb/codex/stop_modern_desktop.py": {
       "canonicalSha256": "143530aab25f18ff4088d0309256888f579b3af53d8df93b4130bdb64694030c",
@@ -251,8 +259,8 @@
       "exportSha256": "54a253357e995c9bb84e2367af8f8d3e34e6560737aa72a64cd83ec740d006df"
     },
     "crb/i18n/ui_translations.py": {
-      "canonicalSha256": "7221ec6db55b9507e272d51d3fa5b69830990bfe06706abb8f8859d663bc2754",
-      "exportSha256": "ca8eca5907eb4f00e59e687f27a1285a9eed0292994b63a405c99eed8c739c01"
+      "canonicalSha256": "5564d76a158dea07911d18be853e5aaf88a9972224e04671f8c4365f37ddf958",
+      "exportSha256": "7c371e81ad53118fd96826d4f57d22517453443617dbd962c4bdbf979f2fba87"
     },
     "crb/paths.py": {
       "canonicalSha256": "c8ce232fdde19433ddcaaf97f2d1ad17cda1e44bcf7a683fe56df96c36051551",
@@ -267,8 +275,8 @@
       "exportSha256": "b3ee204c74c2e51b4f5878702c9c12d77446200e7e433ccec180396231660255"
     },
     "crb/platform/mac_native_runtime.py": {
-      "canonicalSha256": "4c0dab6c99ac1849155f6c16ba797e59ee2c4cd0d88db2b3a12c0ab3f3ad4659",
-      "exportSha256": "688277eb84b99cfa5000be737ea02c56bac9ee626cbc304018d8856f107c9103"
+      "canonicalSha256": "d2acba1473ae681fa3f077092359800d1dbedac134d0dc18444adc66d1b0afc8",
+      "exportSha256": "12b03d900b58dd11fb76cba34989ff52ec8ef25e945c734c4bbec7c703dc218b"
     },
     "crb/platform/process_launch.py": {
       "canonicalSha256": "8d86f85855f84bf47ae3e696b496af3db15190db0cf2b259d25b6288d9b24d97",
@@ -307,8 +315,8 @@
       "exportSha256": "b651edd08f7f9bf9c9ecd8e26ccd8f3624d68157b90ffd1c8c07c2166e25582d"
     },
     "crb/server/relay.py": {
-      "canonicalSha256": "05e958958b4bb5afa535b63bcfc69135d947f91a86a79e36ed4ff0d7ccdf3036",
-      "exportSha256": "695d31c8d57e3904cb080fdbd4969710b37570dd87b18ae1c2e57074041472af"
+      "canonicalSha256": "2690c441493e12d49c071c78e4a96d3670143b833c61ca435754e4a8e5551106",
+      "exportSha256": "2c92152d394f3cdd22da1823502ac4601e6406e7152c1cd563f75ddaa9b7121f"
     },
     "crb/terminal/__init__.py": {
       "canonicalSha256": "012ffcf6c3299a95546ca5fba618cef59bf25a8d3ea4020d1a5c20b4f22f76a2",
@@ -343,24 +351,24 @@
       "exportSha256": "b3e2d8c42763030deccb2df00f18ca252bec9792098fefcaa4c34300af299a33"
     },
     "desktop_client/__init__.py": {
-      "canonicalSha256": "1b74de4b2da6cbe127de57813e61c99b9f3f5298927c720b7236fd224f9c08b8",
-      "exportSha256": "8dfdb35dc21cde9f845bba7f9580c78b4b84ccb6c21b5776a573727743eda007"
+      "canonicalSha256": "42868049bf23d627f89c31f6c799fd04ffdbb33289563da2dbfea4005e277e84",
+      "exportSha256": "90a8f856fd691e2c2f3cd35cf3f9789964acfb1bcd64dc103f5b14f16d37544f"
     },
     "desktop_client/acceptance.py": {
       "canonicalSha256": "89dee34346aa1d650e9aeeb009c77c972108009e2e3a4678c3e5cf00e1fe320c",
       "exportSha256": "34b3fa3866f661935558f49f537813779bf475579cd51d5957082ab62fd0a211"
     },
     "desktop_client/app.py": {
-      "canonicalSha256": "007527fa2fb06be6b5fa62bed7363d2efff0447a7d753c48a32773843b131fda",
-      "exportSha256": "0efd1e133cba37be53e71151d250344eeee7908f832c8a89ec5a4dc479a4e04e"
+      "canonicalSha256": "e5bb1b91c95c8e76c1a420028747c589449128ec25febf809f7eaa3e7b6d9196",
+      "exportSha256": "8f67dbcd40a98a7f01a5d04f29131712b2413b8b29b774c38c2edcc8207ff27c"
     },
     "desktop_client/backend.py": {
-      "canonicalSha256": "4c8efc21a0816bf937494feefa5d2ff73413cf376bd700da1756de238fdc3c0e",
-      "exportSha256": "960d83b24fade315e16005b14c3b01e206ca3ffae83098dfa4cfb5dabd7b0b19"
+      "canonicalSha256": "fd9eae4c55a55c9cc123a9765538450fc745da218476180ad4b314d40f110ad8",
+      "exportSha256": "e4a068a359fe753dc20745befbefb22eed6166d0936a7a50366e486bfcd1d1d5"
     },
     "desktop_client/bridge_runtime.py": {
-      "canonicalSha256": "536fba07b86cd8bed09f2411cece696688c4269ce2c92997ebab985f82aa1164",
-      "exportSha256": "91c36cdda38c0c31b810696a7ee23a75979136c089e6f71142944e825876999a"
+      "canonicalSha256": "fee24210586915f0a4a122f6aaff61b03d91df1c3268cd484307a96c1e3b6b74",
+      "exportSha256": "a739e9cfe445223825648c9eb8f9b29cab9b4ce7fb9aef06c020fabcedf31577"
     },
     "desktop_client/bundle_core.py": {
       "canonicalSha256": "ced4cb4956a02f561cd8a2a1da70ec6a381614b969eebb8de8e6f747c57cba19",
@@ -375,8 +383,8 @@
       "exportSha256": "82e70a9882f0caaf0c64b6f4a75a0bc7d347f2bc30c0fff1a828485fd442fabb"
     },
     "desktop_client/control_link.py": {
-      "canonicalSha256": "10d8192320eda35ad28b93696f2da3cecb9f12ad84b061132deeb9cd40a5cebb",
-      "exportSha256": "3dbc5a2c88d64775d52f2eb4268d394d5ca5e7ac423af5b0aeb23858f240ffcb"
+      "canonicalSha256": "43e6d599c0264a5e92dcc98dc5dabff4184733ffbb91534c3dd7be9155e82c9c",
+      "exportSha256": "3c3b35a2c783054cbe7d238cd48b9b8b9f4bfd45077b771ccce3ba145e3fc16c"
     },
     "desktop_client/edition.py": {
       "canonicalSha256": "177a3dac9701806f1f8094c4ec132657d7317b52eaaa538e227b71d4195f0a0a",
@@ -427,12 +435,12 @@
       "exportSha256": "f02ea344a08b7e03bdfad9b0ceac5c77f262948012c6962a101eaa0f45aecec9"
     },
     "desktop_client/native-relay.spec": {
-      "canonicalSha256": "85767b3a413252d233d600bcbf307ca93a4c0d4b7265faf373db8d09e9c12249",
-      "exportSha256": "6ff8c0e9db921f858538eb903f343bb1195ea984a15e193ad4e4a649fce73ec0"
+      "canonicalSha256": "d08f0141ad342f0a44a8091222bfce202101897d6e21ee1508793b2a3ec4c34c",
+      "exportSha256": "b6d11fe09b4fccb4a109fc3408a91a6bf70df9b53b71f85d4ede09459285692e"
     },
     "desktop_client/native_apps.py": {
-      "canonicalSha256": "56811f06191aaac130606fd711bf99a3dae9d6d678663df2a6cb8a19f0c52e4a",
-      "exportSha256": "6f81d187ffb0c20d2561246f67b8d0434e6e9446f5580f5b5e9b91fc23b5a860"
+      "canonicalSha256": "4e8fe412ad4d31469072de0d2493e1abba68fbc8d9edecd11c3c6dac3aaa79b3",
+      "exportSha256": "002215abf96e4ac15ccc799f1c6d2f3d2582db4441eec87da804fabc9233ce51"
     },
     "desktop_client/native_build.py": {
       "canonicalSha256": "c68048e4d53741c9311ccd5280cb3b93276cc60a51058858f08071355b2f3f63",
@@ -743,12 +751,12 @@
       "exportSha256": "267c9bb068825cb6e7e68b6db08412444addec30c0362ff3f61b85fb56b53243"
     },
     "web/app.js": {
-      "canonicalSha256": "cb8345ca5b906a08a1da6cd60a9af0f1dc8da1f80056e9225713f2b3b8f0a92d",
-      "exportSha256": "67fcf13995bd46b8875a4c576c1eb511dc69f3bda33c6dd4973ff38931e5847d"
+      "canonicalSha256": "921921602d41a4efc6611493efe51de836e6d11577fe84d0b25d87f70bb0f974",
+      "exportSha256": "cb6ca3c300c78342b90e1a57c1d69c23188813ed5f260824459be9e55685cf82"
     },
     "web/i18n-catalog.js": {
-      "canonicalSha256": "63969383c0b01773dfd0ee7bc347aeb07f813dbba3d02a97ace689006b6edc5e",
-      "exportSha256": "63969383c0b01773dfd0ee7bc347aeb07f813dbba3d02a97ace689006b6edc5e"
+      "canonicalSha256": "8df7a4285650534cef7392a9f195db9abeb980aa0b4754b615ffb98a9a3fda7e",
+      "exportSha256": "8df7a4285650534cef7392a9f195db9abeb980aa0b4754b615ffb98a9a3fda7e"
     },
     "web/i18n.js": {
       "canonicalSha256": "e35aba1abddfbcddff90d9911f920bd1eb5d034a4163ee912a89e4ff1321aada",
@@ -767,8 +775,8 @@
       "exportSha256": "845be3f4329e5a8736f71230d6e10c26ae4ad91c8d14e41d727d82240316edf7"
     },
     "web/office-editor.js": {
-      "canonicalSha256": "8c0907cb7a8ea25b7a8eecabe55443d62162ba07033aa1f151af36ed6a6fc615",
-      "exportSha256": "8c0907cb7a8ea25b7a8eecabe55443d62162ba07033aa1f151af36ed6a6fc615"
+      "canonicalSha256": "4895fd42d349845d36811674da1cb3dff950a6c87d2ba22a4fedd4fc78db0623",
+      "exportSha256": "4895fd42d349845d36811674da1cb3dff950a6c87d2ba22a4fedd4fc78db0623"
     },
     "web/office-frame.js": {
       "canonicalSha256": "bca4b5327dba049fbc0b529273622b0592228f6a293702be07506c08c90cbccb",
@@ -787,8 +795,8 @@
       "exportSha256": "5cc320a2cf1999b167c0c62188e55fd3bef1cef9f1ba9e9dc7e0a8e74cfe374a"
     },
     "web/requests.js": {
-      "canonicalSha256": "66c0a4187915abc7c1e204f8fc529cf28481649d7045fcc03bf18d822118cb13",
-      "exportSha256": "66c0a4187915abc7c1e204f8fc529cf28481649d7045fcc03bf18d822118cb13"
+      "canonicalSha256": "90fcc732096e8735534b704a6d7097e05c2f395fbd81ed3d317391c56f5e8e87",
+      "exportSha256": "90fcc732096e8735534b704a6d7097e05c2f395fbd81ed3d317391c56f5e8e87"
     },
     "web/style.css": {
       "canonicalSha256": "495933447d37f2b08006da6ec4e7f114ba0e6eb95a0218bb0d2d02c15994f03f",
@@ -903,8 +911,8 @@
       "exportSha256": "59ea33d78ae895ae863aca0272256de745dfb6c69df50db601fc6c5aae0b3c00"
     },
     "web/vendor/sidebar-ui.js": {
-      "canonicalSha256": "4e0c5dab5e91153b32b499236fa0d93aeed5f356db96a2faa3aef1e717976f50",
-      "exportSha256": "4e0c5dab5e91153b32b499236fa0d93aeed5f356db96a2faa3aef1e717976f50"
+      "canonicalSha256": "cd8fa43ef7cebb6e0d4b15d35f0c5d3173a41e7deb865abb92ba4f410e286d28",
+      "exportSha256": "cd8fa43ef7cebb6e0d4b15d35f0c5d3173a41e7deb865abb92ba4f410e286d28"
     },
     "web/vendor/workbench/index.html": {
       "canonicalSha256": "a030d2a3052d52fd12d1b35f1de413ac95419cc4198cf5d7fca29c81bf1df0b5",
@@ -938,13 +946,61 @@
       "canonicalSha256": "14903579ff54664cd72f8e8699e6961a6272c21863ec1c3b118cdc8af5d4a972",
       "exportSha256": "14903579ff54664cd72f8e8699e6961a6272c21863ec1c3b118cdc8af5d4a972"
     },
-    "crb/codex/linux_stock_desktop.py": {
-      "canonicalSha256": "75cd8e60c1168aaadaf61dcbaefb8095fc2646fae5c7ef67b78798da1f5db3e7",
-      "exportSha256": "ebcd52beab2c32f332a3f9f589c1964853d74187e90179432bca642d33a10f77"
+    "crb/codex/cdp/find_loader.js": {
+      "canonicalSha256": "77b33aed226b8f6248fa499b16ca9afd596840fc43c7303c5b731c29f6cbb60f",
+      "exportSha256": "77b33aed226b8f6248fa499b16ca9afd596840fc43c7303c5b731c29f6cbb60f"
     },
-    "crb/codex/linux_side_window.py": {
-      "canonicalSha256": "9dcefb380318d933402751bfa530dc23abc0472be9e144ab72b5f4ef4ab7d2b0",
-      "exportSha256": "36aaa8301abba0dca9b9867c33f28dec68aad7ce611c7f401eb2e30b3af971ac"
+    "crb/codex/cdp/queue_snapshot.js": {
+      "canonicalSha256": "31832e3153a0d863d0f28842f247984265064fd8fe10c44c218703e2c9d34375",
+      "exportSha256": "31832e3153a0d863d0f28842f247984265064fd8fe10c44c218703e2c9d34375"
+    },
+    "crb/codex/cdp/LICENSE-acodex": {
+      "canonicalSha256": "f661ac59ba689e5953bdfba3f2ad73215f029ed72c9e53e4038930789cc65319",
+      "exportSha256": "f661ac59ba689e5953bdfba3f2ad73215f029ed72c9e53e4038930789cc65319"
+    },
+    "crb/codex/cdp/bridge.py": {
+      "canonicalSha256": "a5f0427332ad6d2b4857f25aa0e5d968decbc37b82e0107627aaabae0a0f6011",
+      "exportSha256": "b418053ed401658b169492294bdd3a68339c946cccf241be42d2979f6198290f"
+    },
+    "crb/codex/cdp/__init__.py": {
+      "canonicalSha256": "1ee9454b8d11b02fbe3a85523577fcc11edd4229bde060562bf5d46bc7915bc7",
+      "exportSha256": "1ee9454b8d11b02fbe3a85523577fcc11edd4229bde060562bf5d46bc7915bc7"
+    },
+    "crb/codex/cdp/native_api.py": {
+      "canonicalSha256": "38fe776ceb29b358ba320efb4e6b8e0274ac06234733715e474ba1b241fb908b",
+      "exportSha256": "790734014e5902a08f46d9cb7620ec4aa67143726300445a63747ef84d426f3c"
+    },
+    "crb/codex/cdp/native_nav_probe.js": {
+      "canonicalSha256": "be2b45da15915dc6064e976ebaed9ffec817bc198b3d4aa7506d424430b8d94c",
+      "exportSha256": "be2b45da15915dc6064e976ebaed9ffec817bc198b3d4aa7506d424430b8d94c"
+    },
+    "crb/codex/cdp/host.py": {
+      "canonicalSha256": "cc3ec9d2f42050bebf2a921b337b0fa0a57f7a7088b7bbe8b897b94453f0bce4",
+      "exportSha256": "506d79289c23b12d0fe2dd682fe20abcd9e1c4bc8ff0ad8c20ccf8aad7af5ef3"
+    },
+    "crb/codex/cdp/scope.js": {
+      "canonicalSha256": "8033370ecd9b4e2347bddb5c394e316e4b7f561a7e36f5490799c2c51b4da489",
+      "exportSha256": "8033370ecd9b4e2347bddb5c394e316e4b7f561a7e36f5490799c2c51b4da489"
+    },
+    "crb/codex/cdp/local_services.py": {
+      "canonicalSha256": "e38250d16da74eee42e81ceb36e80721e26e7b99accab06d52c651898aeb05f1",
+      "exportSha256": "a45c9a1f2a25644b3d596f538eafacf0af24120d3d84a10fc890be82414fa33d"
+    },
+    "crb/codex/cdp/bootstrap.py": {
+      "canonicalSha256": "e0861b5ad55d0c646d68e3779e0562dfa4f50b8b969a62f2eb93728513a7ad18",
+      "exportSha256": "a1dac112ff35bc6d163e5aa11ddb72ba39909fd6eb652d40ec7b8b064ce6c407"
+    },
+    "crb/codex/cdp/platforms.py": {
+      "canonicalSha256": "211fb276838cb0a7a336d4d4770713e0f54e69d1c68581021901893ba71ad6d8",
+      "exportSha256": "357bbe36e4581a6ff334d129150cb4a539b720b2a3514764429da293d8940ce9"
+    },
+    "crb/codex/cdp/connection.py": {
+      "canonicalSha256": "23e417c9124e4d5c0270bcd0cc79040ac15787f6413b6e4ab87642def5dc0d0a",
+      "exportSha256": "bb7e81bf0e476dc045ff680a847acce6fdf7542761b9e5a784a9730e5bcbfa57"
+    },
+    "crb/codex/cdp/navigate_probe.js": {
+      "canonicalSha256": "7f509eb8dc18bf2c246d1117cd08fd5bc9ee724c1b1b85dc9aa0bf9f56bcd759",
+      "exportSha256": "7f509eb8dc18bf2c246d1117cd08fd5bc9ee724c1b1b85dc9aa0bf9f56bcd759"
     }
   }
 }

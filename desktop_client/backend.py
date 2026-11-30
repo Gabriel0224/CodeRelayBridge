@@ -43,13 +43,15 @@ class BridgeSpec:
     managed_config: Path | None = None
 
 def bridge_specs(home=None, local=None):
+    explicit_home = home is not None
     home = Path(home or Path.home())
     root = home / 'codex-desktop-relay'
     cfg = home / '.config' / 'codex-desktop-relay'
     if sys.platform != 'win32':
         from desktop_client.connections import ConnectionStore
         from desktop_client.platform_support import data_root, installed_executable
-        client = Path(local) if local else data_root(home=home)
+        from desktop_client.connections import client_root
+        client = Path(local) if local else data_root(home=home) if explicit_home else client_root()
         store = ConnectionStore(client, home)
         codex_launcher = root / 'agent.py'
         if (root / 'agents/local/agent.py').exists():
@@ -714,7 +716,7 @@ class Preferences:
         self.path = self.directory / 'preferences.json'
 
     def load(self):
-        defaults = {'panel_url': '', 'close_to_tray': False, 'ask_on_close': True, 'codex_question_link': True}
+        defaults = {'panel_url': '', 'close_to_tray': False, 'ask_on_close': True, 'codex_question_link': False}
         if self.path.exists():
             try:
                 saved = json.loads(self.path.read_text(encoding='utf-8'))
@@ -724,7 +726,7 @@ class Preferences:
                 pass
         defaults['ask_on_close'] = defaults.get('ask_on_close') is not False
         defaults['close_to_tray'] = defaults.get('close_to_tray') is True
-        defaults['codex_question_link'] = defaults.get('codex_question_link') is True
+        defaults['codex_question_link'] = False
         if defaults.get('language') not in ('zh', 'en'):
             defaults.pop('language', None)
         return defaults
@@ -752,7 +754,7 @@ class Preferences:
     def save(self, data):
         from desktop_client.connections import atomic_json
         previous = self.load()
-        data = {'panel_url': self.validate_url(data['panel_url'], allow_empty=True), 'ask_on_close': data.get('ask_on_close', previous['ask_on_close']) is not False, 'close_to_tray': data.get('close_to_tray', previous['close_to_tray']) is True, 'codex_question_link': data.get('codex_question_link', previous['codex_question_link']) is True, **({'language': data.get('language', previous.get('language'))} if data.get('language', previous.get('language')) in ('zh', 'en') else {})}
+        data = {'panel_url': self.validate_url(data['panel_url'], allow_empty=True), 'ask_on_close': data.get('ask_on_close', previous['ask_on_close']) is not False, 'close_to_tray': data.get('close_to_tray', previous['close_to_tray']) is True, 'codex_question_link': False, **({'language': data.get('language', previous.get('language'))} if data.get('language', previous.get('language')) in ('zh', 'en') else {})}
         atomic_json(self.path, data)
 
     def save_language(self, value):

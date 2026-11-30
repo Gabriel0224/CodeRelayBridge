@@ -24,6 +24,8 @@
     if (state.error) return state.error;
     if (pending.has(state.state)) return '正在保存到目标机…';
     if (state.state === 'saved') return '已保存到目标机';
+    if (session.engineError) return session.engineError;
+    if (!session.ready) return session.slowStart ? '文档引擎尚未就绪，请在服务端检查文档编辑状态' : '正在加载文档编辑器…';
     if (!session.editable) return state.readOnlyReason || '只读文档；现代格式 docx、xlsx、pptx 支持原格式编辑';
     return session.dirty ? '有修改尚未保存到目标机' : '文档已打开';
   }
@@ -109,10 +111,23 @@
       if (type === 'config-ready') frame.contentWindow.postMessage({crbOffice: session.channel, type: 'config', value: result.config}, '*');
       else if (type === 'dirty') { session.closeApproved = false; session.enginePending = true; session.dirty = true; session.revision++; update(session, {state: 'editing'}); }
       else if (type === 'synced') session.enginePending = false;
-      else if (type === 'ready') { session.ready = true; update(session, result.status); }
-      else if (type === 'error') options.status(String(value).slice(0, 300));
+      else if (type === 'ready') {
+        clearTimeout(session.readyTimer);
+        session.ready = true;
+        session.engineError = '';
+        update(session, session.state);
+      }
+      else if (type === 'error') {
+        clearTimeout(session.readyTimer);
+        session.engineError = String(value).slice(0, 300);
+        update(session, session.state);
+      }
       else if (type === 'close') { session.closeApproved = true; options.close(session.retainOnClose === true); }
     };
+    session.readyTimer = setTimeout(() => {
+      session.slowStart = true;
+      update(session, session.state);
+    }, 30000);
     addEventListener('message', session.listener); tab.pane.append(frame); update(session, result.status);
   }
   async function close(session, retain = false) {
@@ -129,6 +144,7 @@
       return false; // onRequestClose continues only after the engine's own check.
     }
     await request('/api/office/close', {id: session.id, retain});
+    clearTimeout(session.readyTimer);
     session.frame?.contentWindow.postMessage({crbOffice: session.channel, type: 'destroy'}, '*');
     session.destroyed = true; removeEventListener('message', session.listener); sessions.delete(session);
     return true;

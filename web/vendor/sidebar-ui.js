@@ -197,7 +197,7 @@
     const section = itemSection(host, 'thread', thread.id), pinned = section?.id === 'pinned';
     threadExtras.append(button(pinned ? '取消置顶' : '置顶', () => mutate(host, 'sidebar_move_thread', {sectionId: pinned ? null : 'pinned'}, thread.id)),
       button(thread.unread ? '标记已读' : '标记未读', () => mutate(host, 'sidebar_read_state', {read: Boolean(thread.unread)}, thread.id)),
-      button('更改图标…', async () => { const emoji = window.prompt(uiText('输入图标；留空清除')); if (emoji !== null) await mutate(host, 'sidebar_emoji', {emoji: emoji.trim() || null}, thread.id); }),
+      ...(state(host)?.capabilities?.threadEmoji === false ? [] : [button('更改图标…', async () => { const emoji = window.prompt(uiText('输入图标；留空清除')); if (emoji !== null) await mutate(host, 'sidebar_emoji', {emoji: emoji.trim() || null}, thread.id); })]),
       moveControl(host, 'thread', thread.id), button('新建分区并移入…', () => createSection(host, {type: 'thread', id: thread.id})));
     if (section && (section.custom || pinned)) threadExtras.append(button('在分区中上移', () => shiftItem(host, 'thread', thread.id, -1)), button('在分区中下移', () => shiftItem(host, 'thread', thread.id, 1)));
     const pending = pendingForks.get(`${host.id}/${thread.id}`);

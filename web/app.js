@@ -99,7 +99,7 @@ let questionPointerReleaseTimer = null;
 const questionInteractionRenders = new Map();
 const questionDraftSessions = new Map();
 let capacityCountdownTimer = null;
-const submittedChoices = new Set();
+const submittedChoices = new Map();
 let editingQueuedMessageId = '';
 let initialSelectionDone = false;
 let panelNavigationReady = false;
@@ -3937,9 +3937,10 @@ async function submitAsyncChoice(item, answers, card, skippedQuestionIds = []) {
       payload: {itemId: item.id, answers, ...(skippedQuestionIds.length ? {skippedQuestionIds} : {}),
         ...(item.questions.every(question => question.questionItemId) ?
           {questionIds: item.questions.map(question => question.questionItemId)} : {})}});
-    submittedChoices.add(key);
     const ui = result.questionUi;
-    feedback.textContent = ui?.status === 'closed' ? '✓ 已送达，原 App 提问框已收起' :
+    submittedChoices.set(key, result.queued ? 'queued' : 'submitted');
+    feedback.textContent = result.queued ? '回答已进入原 App 队列，等待当前轮次处理完毕。' :
+      ui?.status === 'closed' ? '✓ 已送达，原 App 提问框已收起' :
       ui?.status === 'unavailable' ? (ui.detail || '✓ 已送达；原 App 提问框联动未确认，不会重发答案') :
       ui?.status === 'awaiting-native-acceptance' ? '✓ 已送达，等待原 App 接受后收起提问框' : '✓ 已送达原对话';
     if (ui?.status === 'unavailable') {
@@ -4121,7 +4122,8 @@ function renderAsyncQuestions(container, item, state) {
     if (input.disabled !== disabled) input.disabled = disabled;
   });
   if (disabled) {
-    feedback.textContent = state === 'submitted' ? '答案已提交，等待原 App 确认；不会重复发送。' :
+    feedback.textContent = state === 'queued' ? '回答已进入原 App 队列，等待处理。' :
+      state === 'submitted' ? '答案已提交，等待原 App 确认；不会重复发送。' :
       state === 'submitting' ? '正在把选择送到原对话…' :
       '接入目标机的原对话后可选择';
   } else if (form.choiceState && form.choiceState !== 'ready') {
@@ -4182,7 +4184,7 @@ function renderQuestionDock(thread, items = combinedHistoryItems(thread)) {
   for (const [key, item] of pendingQuestionItems(thread, items)) {
     const answerKey = asyncQuestionKey(item);
     const record = session.cards.get('async/' + key) || document.createElement('article');
-    renderAsyncQuestions(record, item, submittedChoices.has(answerKey) ? 'submitted' :
+    renderAsyncQuestions(record, item, submittedChoices.has(answerKey) ? submittedChoices.get(answerKey) :
       choiceBusy.has(answerKey) ? 'submitting' : live && thread.source === 'desktop-live' ? 'ready' : 'offline');
     next.set('async/' + key, record);
   }
@@ -5458,7 +5460,7 @@ function renderTimeline(thread, preserveAnchor = null) {
       const key = `${item.turnId || ''}/${item.id}`;
       existing.add(key);
       const choiceState = !pendingQuestions.has(key) ? 'past' :
-        submittedChoices.has(asyncQuestionKey(item)) ? 'submitted' :
+        submittedChoices.has(asyncQuestionKey(item)) ? submittedChoices.get(asyncQuestionKey(item)) :
         choiceBusy.has(asyncQuestionKey(item)) ? 'submitting' :
         !threadPreviewOnly && current?.owned && current?.online && current?.source === 'desktop-live' ?
           'ready' : 'offline';
@@ -6015,10 +6017,50 @@ async function issueCommand(action, {host, thread = '', text = '', payload = {},
         error.deliveryUnknown = uncertain;
         throw error;
       }
+      if (value.result.pendingNative && value.result.operationId &&
+          ['project_create', 'project_rename', 'project_update_roots'].includes(action)) {
+        trackNativeProject(host, thread, value.result.operationId);
+      }
       return value.result;
     }
   }
   throw new Error('确认超时；请先查看目标机状态，不要重复提交');
+}
+
+const pendingProjectReceipts = new Set();
+async function trackNativeProject(host, thread, operationId) {
+  if (pendingProjectReceipts.has(operationId)) return;
+  pendingProjectReceipts.add(operationId);
+  const answered = new Set();
+  try {
+    const deadline = Date.now() + 180000;
+    while (Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      const result = await issueCommand('native_read', {host, thread,
+        payload: {operation: 'project_status', operationId}});
+      for (const request of result.confirmations || []) {
+        if (answered.has(request.id)) continue;
+        const folders = request.message || '';
+        const accepted = window.confirm(uiText('原 App 请求确认项目目录。仅在信任该目录时允许。') + '\n' + folders);
+        await issueCommand('resolve_request', {host, thread, payload: {
+          requestId: request.id, method: request.method,
+          response: {action: accepted ? 'accept' : 'cancel', ...(accepted ? {content: {confirmed: true}} : {})}
+        }});
+        answered.add(request.id);
+      }
+      if (result.pendingNative) continue;
+      $('sendResult').className = '';
+      $('sendResult').textContent = '✓ 原 App 已确认项目更新';
+      await refresh();
+      return;
+    }
+    throw new Error('项目仍在等待原 App 确认；不会重复创建，请刷新核对');
+  } catch (error) {
+    $('sendResult').className = 'error';
+    $('sendResult').textContent = error.message;
+  } finally {
+    pendingProjectReceipts.delete(operationId);
+  }
 }
 
 async function terminalApi(action, host, payload = {}, options = {}) {

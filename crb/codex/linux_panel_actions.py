@@ -21,11 +21,12 @@ def continue_turn(desktop, tid, payload):
     return {'ok': True, 'turnId': str(uuid.UUID(started['turn']['id']))}
 
 def question_turns(desktop, tid, *, item_id=None, turn_id=None):
+    server = getattr(desktop, 'owner', None) or desktop.agent.appserver
     turns = []
     cursor = None
     for _ in range(8):
-        page = desktop.owner.request('thread/turns/list', {'threadId': tid, 'itemsView': 'full', 'sortDirection': 'desc', 'limit': 4, 'cursor': cursor})
-        if cursor is None:
+        page = server.request('thread/turns/list', {'threadId': tid, 'itemsView': 'full', 'sortDirection': 'desc', 'limit': 4, 'cursor': cursor})
+        if cursor is None and getattr(desktop, 'live', None):
             page = desktop.live.merge(tid, page)
         turns.extend(page['data'])
         cursor = page.get('nextCursor')
@@ -58,27 +59,34 @@ def question_control(desktop, tid, payload):
     detail = '提问已在网页重新展开，可以在这里回答。' if operation == 'reopen' else '本次操作仅在网页生效。'
     return {'ok': True, 'transport': 'panel-only', 'questionUi': {'status': 'unavailable', 'detail': detail + '未能确认 Codex 桌面提问框的状态。'}}
 
-def answer_choice(desktop, tid, cid, payload):
+def checked_answer(desktop, tid, payload):
     from crb.codex.agent import prepare_async_answer
     item_id = payload.get('itemId')
     if not isinstance(item_id, str) or not 0 < len(item_id) <= 200:
         raise ValueError('提问标识无效')
     turns = question_turns(desktop, tid, item_id=item_id)
     text, replies, _ = prepare_async_answer({'turns': turns}, payload)
-    tail = latest(desktop.owner, tid)
+    tail = latest(getattr(desktop, 'owner', None) or desktop.agent.appserver, tid)
     if not turns or tail.get('id') != turns[-1]['id'] or tail.get('status') != turns[-1]['status']:
         raise ValueError('对话已更新，请刷新后核对提问')
+    return (text, replies, tail)
+
+def reserve_answers(desktop, tid, cid, replies):
+    try:
+        with desktop.agent.connect_journal() as db:
+            db.execute('CREATE TABLE IF NOT EXISTS native_question_answers (thread TEXT, question TEXT, command TEXT, created REAL, PRIMARY KEY(thread,question))')
+            now = time.time()
+            db.execute('DELETE FROM native_question_answers WHERE created < ?', (now - 7 * 86400,))
+            db.executemany('INSERT INTO native_question_answers VALUES (?,?,?,?)', [(tid, r['questionItemId'], cid, now) for r in replies])
+    except sqlite3.IntegrityError:
+        raise ValueError('该问题的回答已提交，请等待原 App 同步') from None
+
+def answer_choice(desktop, tid, cid, payload):
+    text, replies, tail = checked_answer(desktop, tid, payload)
     params = {'threadId': tid, 'input': [{'type': 'text', 'text': text}], 'clientUserMessageId': cid}
     sock = desktop.owner.open()
     try:
-        try:
-            with desktop.agent.connect_journal() as db:
-                db.execute('CREATE TABLE IF NOT EXISTS native_question_answers (thread TEXT, question TEXT, command TEXT, created REAL, PRIMARY KEY(thread,question))')
-                now = time.time()
-                db.execute('DELETE FROM native_question_answers WHERE created < ?', (now - 7 * 86400,))
-                db.executemany('INSERT INTO native_question_answers VALUES (?,?,?,?)', [(tid, r['questionItemId'], cid, now) for r in replies])
-        except sqlite3.IntegrityError:
-            raise ValueError('该问题的回答已提交，请等待原 App 同步') from None
+        reserve_answers(desktop, tid, cid, replies)
         try:
             if tail['status'] == 'inProgress':
                 result = desktop.owner.call(sock, 'turn/steer', {**params, 'expectedTurnId': tail['id']})

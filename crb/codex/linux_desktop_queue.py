@@ -97,6 +97,8 @@ class LinuxDesktopQueue:
         if not meta:
             raise ValueError('未找到这条本机对话')
         owned = self.owns(tid)
+        read_state = getattr(self, 'read_state', None)
+        state = read_state(tid) if read_state else None
         view = self.agent.read_native_history_view(tid, meta)
         server = getattr(self, 'owner', None) or self.agent.appserver
         latest = server.request('thread/turns/list', {'threadId': tid, 'limit': 1, 'itemsView': 'summary', 'sortDirection': 'desc'})['data']
@@ -109,7 +111,9 @@ class LinuxDesktopQueue:
             view.update(queuedMessages=self.public_queue(tid), lastTurnId=tail.get('id'), capacityRetry=retry, canContinue=owned and (stamp == 'interrupted' or bool(retry and retry['canContinue'])), canEditHistory=owned and stamp != 'inProgress' and ('edit_user_turn' in self.actions))
         if getattr(self, 'live', None):
             view['requests'] = self.live.pending(tid) if owned else []
-        signature = (owned, view['status'], view['partialHistory'], view['items'], view.get('queuedMessages'), view.get('requests'), view.get('lastTurnId'), view.get('canContinue'), view.get('canEditHistory'))
+        if state:
+            view.update(unread=state.get('firstUnread') is not None, readReceipt='native:' + state['revision'])
+        signature = (owned, view.get('readReceipt'), view['status'], view['partialHistory'], view['items'], view.get('queuedMessages'), view.get('requests'), view.get('lastTurnId'), view.get('canContinue'), view.get('canEditHistory'))
         now = time.monotonic()
         with self.lock:
             prev = self.watched.get(tid)
@@ -157,6 +161,64 @@ class LinuxDesktopQueue:
     def open_thread(self, tid):
         self.agent.open_desktop_thread(tid)
 
+    def queue_rows(self, tid):
+        server = getattr(self, 'owner', None) or self.agent.appserver
+        return server.request('thread/queue/list', {'threadId': tid})['data']
+
+    def public_queue(self, tid):
+        rows = []
+        for row in self.queue_rows(tid):
+            inputs = row['input']
+            files = [item for item in inputs if item.get('type') != 'text']
+            rows.append({'id': row['clientUserMessageId'], 'text': '\n'.join((item.get('text', '') for item in inputs if item.get('type') == 'text')), 'attachments': [{'kind': 'image' if item['type'] in ('image', 'localImage') else 'file', 'name': item.get('name') or '附件'} for item in files], 'canEdit': not files})
+        return rows
+
+    def message_inputs(self, tid, raw):
+        if not isinstance(raw, str):
+            raise ValueError('消息格式无效')
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            payload = None
+        message, files = (raw, [])
+        if isinstance(payload, dict) and payload.get('relayMessageVersion') == 1:
+            message, files = (payload.get('text', ''), payload.get('attachments', []))
+        if not isinstance(message, str) or len(message) > 32000:
+            raise ValueError('消息长度无效')
+        inputs = [{'type': 'text', 'text': message}] if message.strip() else []
+        if not isinstance(files, list):
+            raise ValueError('附件引用格式无效')
+        if files:
+            attachments, _ = self.agent.resolve_uploaded_inputs(tid, files)
+            inputs.extend(attachments)
+        if not inputs:
+            raise ValueError('请输入消息或添加附件')
+        return inputs
+
+    def edit_queue(self, tid, action, payload, by_id):
+        server = getattr(self, 'owner', None) or self.agent.appserver
+        if action == 'queue_reorder':
+            ids = payload.get('messageIds')
+            if not isinstance(ids, list) or len(ids) != len(by_id) or set(ids) != set(by_id):
+                raise ValueError('队列已变化，请刷新后重试')
+            server.request('thread/queue/reorder', {'threadId': tid, 'queuedSubmissionIds': [by_id[i]['id'] for i in ids]})
+        else:
+            row = by_id.get(payload.get('messageId'))
+            if not row:
+                raise ValueError('消息已移出队列')
+            params = {'threadId': tid, 'queuedSubmissionId': row['id']}
+            if action == 'queue_delete':
+                if not server.request('thread/queue/delete', params).get('deleted'):
+                    raise RuntimeError('原 App 未确认删除')
+            else:
+                text = payload.get('text')
+                if not isinstance(text, str) or not text.strip() or len(text) > 32000 or any((i['type'] != 'text' for i in row['input'])):
+                    raise ValueError('只支持编辑有效的纯文字队列消息')
+                confirmed = server.request('thread/queue/update', {**params, 'input': [{'type': 'text', 'text': text}]})
+                if confirmed['queuedSubmission']['id'] != row['id']:
+                    raise RuntimeError('队列回执不匹配')
+        return {'ok': True, 'threadId': tid}
+
     def execute(self, command):
         tid, action = (command['thread'], command['action'])
         if action == 'attach_thread':
@@ -174,28 +236,29 @@ class LinuxDesktopQueue:
             return {'ok': True, 'threadId': tid}
         if action != 'send':
             raise ValueError('当前连接不支持此操作')
+        return self.send(command)
+
+    def send(self, command, before_enqueue=None):
+        tid = command['thread']
         if not self.owns(tid):
             raise ValueError('请先接入这条原桌面对话')
-        text = command.get('text')
-        if not isinstance(text, str) or not text.strip() or len(text) > 32000:
-            raise ValueError('需要有效的文字消息')
-        try:
-            payload = json.loads(text)
-        except ValueError:
-            payload = None
-        if isinstance(payload, dict) and payload.get('relayMessageVersion') == 1:
-            raise ValueError('此连接目前支持纯文字消息')
+        inputs = self.message_inputs(tid, command.get('text'))
         cid = str(uuid.UUID(command['id']))
         latest = self.agent.appserver.request('thread/turns/list', {'threadId': tid, 'limit': 1, 'itemsView': 'summary', 'sortDirection': 'desc'})['data']
-        if latest and latest[0].get('status') == 'inProgress':
+        active = bool(latest and latest[0].get('status') == 'inProgress')
+        if active and (not getattr(self, 'queue_while_active', False)):
             raise ValueError('这条对话正在运行，请在空闲时发送')
         existing = {t['id'] for t in latest}
+        if before_enqueue is not None:
+            before_enqueue(latest)
         try:
-            queued = self.agent.appserver.request('thread/queue/add', {'threadId': tid, 'clientUserMessageId': cid, 'input': [{'type': 'text', 'text': text, 'text_elements': []}]})['queuedSubmission']
+            queued = self.agent.appserver.request('thread/queue/add', {'threadId': tid, 'clientUserMessageId': cid, 'input': inputs})['queuedSubmission']
         except (OSError, RuntimeError, ValueError, KeyError, TimeoutError):
             return {'ok': False, 'unknown': True, 'error': '原 App 的队列回执未确认，请先核对原对话，避免重复发送'}
         if queued.get('clientUserMessageId') != cid:
             raise RuntimeError('未收到匹配的原生队列回执，请核对原对话')
+        if active:
+            return {'ok': True, 'queued': True, 'threadId': tid, 'messageId': cid}
         try:
             self.open_thread(tid)
             self.observe(tid, force=True)

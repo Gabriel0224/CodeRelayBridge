@@ -13,8 +13,11 @@ from crb.codex.linux_desktop_queue import LinuxDesktopQueue
 from crb.codex.native_queue_owner import owns_thread, stock_backend
 
 class StockDesktopQueue(LinuxDesktopQueue):
-    actions = (*LinuxDesktopQueue.actions, 'new_thread', 'native_read', 'native_action', 'file_read_text', 'file_write_text')
-    direct_actions = {'new_thread'}
+    actions = (*LinuxDesktopQueue.actions, 'new_thread', 'native_read', 'native_action', 'file_read_text', 'file_write_text', 'mark_read')
+    queue_actions = ('queue_edit', 'queue_reorder', 'queue_delete')
+    actions += (*queue_actions, 'attach_local_file', 'upload_asset_chunk', 'rename_thread', 'answer_choice')
+    direct_actions = {'new_thread', 'mark_read', 'rename_thread', 'answer_choice', *queue_actions}
+    queue_while_active = True
     supports_side_workbench = True
 
     def __init__(self, agent):
@@ -46,9 +49,50 @@ class StockDesktopQueue(LinuxDesktopQueue):
                     raise RuntimeError('原 Codex 尚未接入这个对话')
                 time.sleep(0.35)
 
-    def public_queue(self, tid):
-        rows = self.agent.appserver.request('thread/queue/list', {'threadId': tid})['data']
-        return [{'id': row['clientUserMessageId'], 'text': '\n'.join((item.get('text', '') for item in row.get('input', []) if item.get('type') == 'text')), 'canEdit': False} for row in rows]
+    def read_state(self, tid):
+        result = self.agent.appserver.request('thread/read', {'threadId': tid, 'includeTurns': False})
+        if result.get('thread', {}).get('id') != tid:
+            raise RuntimeError('原 App 返回了其他对话的状态')
+        state = result.get('readState')
+        if state is None:
+            params = {'includedThreadIds': [tid], 'limit': 1}
+            parent = result['thread'].get('attachedToThreadId')
+            if parent:
+                params['attachedToThreadId'] = parent
+            page = self.agent.appserver.request('thread/list', params)
+            if page.get('data') == []:
+                page = self.agent.appserver.request('thread/list', {**params, 'archived': True})
+            if any((row.get('id') == tid for row in page.get('data', []))):
+                state = (page.get('readStates') or {}).get(tid)
+        if isinstance(state, dict) and isinstance(state.get('revision'), str) and state['revision']:
+            return state
+        return None
+
+    def mark_read(self, command):
+        tid = str(UUID(command['thread']))
+        receipt = json.loads(command.get('text') or '{}').get('readReceipt')
+        stale = {'ok': True, 'threadId': tid, 'read': False, 'stale': True}
+        if not isinstance(receipt, str) or not receipt.startswith('native:') or (not receipt[7:]):
+            return stale
+        expected = receipt[7:]
+        with self.agent.lock:
+            captured = self.agent.read_progress.snapshot(tid)
+        state = self.read_state(tid)
+        if not state or state['revision'] != expected:
+            return stale
+        if state.get('firstUnread') is not None:
+            try:
+                updated = self.agent.appserver.request('thread/readState/update', {'threadId': tid, 'expectedRevision': expected, 'operation': {'type': 'read'}})
+            except RuntimeError:
+                latest = self.read_state(tid)
+                if latest and latest['revision'] != expected:
+                    return stale
+                raise
+            state = updated.get('readState')
+            if not isinstance(state, dict) or not state.get('revision') or state.get('firstUnread') is not None:
+                raise RuntimeError('原 App 未确认已读')
+        self.agent.apply_native_read_event(tid, False, receipt=captured)
+        return {'ok': True, 'threadId': tid, 'read': True}
 
     def new_chat(self, command):
         body = json.loads(command['text'])
@@ -166,6 +210,46 @@ class StockDesktopQueue(LinuxDesktopQueue):
         return self.execute({'id': command_id, 'action': 'send', 'thread': child, 'text': message})
 
     def execute(self, command):
+        action = command['action']
+        if action == 'answer_choice':
+            from crb.codex.linux_panel_actions import checked_answer, reserve_answers
+            tid = str(UUID(command['thread']))
+            cid = str(UUID(command['id']))
+            if not self.owns(tid):
+                raise ValueError('请先接入这条原桌面对话')
+            text, replies, tail = checked_answer(self, tid, json.loads(command['text']))
+
+            def reserve(current):
+                if not current or any((current[0].get(k) != tail.get(k) for k in ('id', 'status'))):
+                    raise ValueError('对话已更新，请刷新后核对提问')
+                reserve_answers(self, tid, cid, replies)
+            result = self.send({**command, 'thread': tid, 'text': text}, before_enqueue=reserve)
+            if result.get('ok'):
+                result['questionUi'] = {'status': 'queued' if result.get('queued') else 'awaiting-native-acceptance'}
+            return result
+        if action in self.queue_actions:
+            tid = str(UUID(command['thread']))
+            if not self.owns(tid):
+                raise ValueError('请先接入这条原桌面对话')
+            rows = {row['clientUserMessageId']: row for row in self.queue_rows(tid)}
+            return self.edit_queue(tid, action, json.loads(command['text']), rows)
+        if action == 'rename_thread':
+            tid = str(UUID(command['thread']))
+            with self.agent.lock:
+                if not any((row['id'] == tid for row in self.agent.catalog)):
+                    raise ValueError('目标不在本机对话目录中')
+            name = json.loads(command['text']).get('name')
+            if not isinstance(name, str) or not 0 < len(name.strip()) <= 240:
+                raise ValueError('对话名称需为 1–240 个字符')
+            rpc = self.agent.appserver.request
+            rpc('thread/name/set', {'threadId': tid, 'name': name.strip()})
+            thread = rpc('thread/read', {'threadId': tid})['thread']
+            if thread.get('id') != tid or thread.get('name') != name.strip():
+                raise RuntimeError('原 App 尚未确认新名称，请刷新核对')
+            self.agent.read_catalog()
+            return {'ok': True, 'threadId': tid}
+        if command['action'] == 'mark_read':
+            return self.mark_read(command)
         if command['action'] == 'new_thread':
             return self.new_chat(command)
         return super().execute(command)

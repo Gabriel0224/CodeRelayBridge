@@ -143,12 +143,6 @@ class BridgeCard(QFrame):
         self.close_app_button.setToolTip(f'关闭本机 {title} 桌面 App，可能中断其中的任务；保留配对和桥接开关。')
         self.close_app_button.clicked.connect(lambda _=False: self.close_app.emit(self.key))
         buttons.addWidget(self.close_app_button)
-        self.question_link_button = None
-        if key == 'codex':
-            self.question_link_button = QPushButton('联动启动')
-            self.question_link_button.setObjectName('codex_question_link')
-            self.question_link_button.setToolTip('启动 Codex 并启用仅本机的提问窗口联动。已运行时不重启；请先结束任务并关闭 App。')
-            buttons.addWidget(self.question_link_button)
         buttons.addStretch()
         layout.addLayout(buttons)
         buttons = QHBoxLayout()
@@ -174,8 +168,6 @@ class BridgeCard(QFrame):
         self.app_button.setText('App 已运行' if app_running else '启动 App')
         self.app_button.setEnabled(not busy and (not app_running))
         self.close_app_button.setEnabled(not busy and app_running)
-        if self.question_link_button:
-            self.question_link_button.setEnabled(not busy and (not app_running))
         running = item.get('instances', 0) > 0
         state = item.get('telemetry', {})
         synced = running and item.get('relay_online', False)
@@ -361,8 +353,6 @@ class MainWindow(QMainWindow):
             card = BridgeCard(spec.key, spec.title)
             card.control.connect(self.control)
             card.launch_app.connect(self.launch_native_app)
-            if card.question_link_button:
-                card.question_link_button.clicked.connect(self.launch_question_link)
             card.close_app.connect(self.close_native_app)
             self.cards[spec.key] = card
             layout.addWidget(card)
@@ -501,11 +491,6 @@ class MainWindow(QMainWindow):
         self.close_behavior_note = note('')
         layout.addWidget(self.close_behavior_note)
         layout.addWidget(note('关闭时可选择直接关闭或最小化到托盘；可记住选择，并在这里重新启用询问。\n“关闭并断开”和 Ctrl+Q 始终彻底退出，不保留独立桥接后台。'))
-        self.codex_question_link = QCheckBox('启动 Codex 时启用提问框同步（仅本机）')
-        self.codex_question_link.setObjectName('codex_question_link')
-        self.codex_question_link.setChecked(self.settings.get('codex_question_link', True))
-        layout.addWidget(self.codex_question_link)
-        layout.addWidget(note('默认随客户端启动 Codex 时启用 127.0.0.1 控制通道，用于同步原 App 提问框。\n该通道具有 App 控制权限，不暴露到公网；保存设置不会重启已运行的 App，也不会改动其他启动入口。'))
         if sys.platform == 'darwin':
             from desktop_client.mac_permissions import permission_widget
             layout.addWidget(permission_widget(page))
@@ -784,10 +769,9 @@ class MainWindow(QMainWindow):
         self.busy_key = 'app:' + key
         self.set_controls_busy(True)
         self.notice.setText('正在启动 ' + self.manager.specs[key].title + ' 桌面 App…')
-        linked = key == 'codex' and self.settings.get('codex_question_link', True)
 
         def launch_and_connect():
-            result = self.app_launcher.launch(key, question_link=True) if linked else self.app_launcher.launch(key)
+            result = self.app_launcher.launch(key)
             if self.session and self.session.store.available(key):
                 self.session.start(self.session.specs[key], remember=True)
             return result
@@ -803,29 +787,6 @@ class MainWindow(QMainWindow):
         self.set_controls_busy(True)
         self.notice.setText('正在关闭 ' + title + ' 桌面 App…')
         self.submit('close-app', lambda: self.app_launcher.close(key))
-
-    def launch_question_link(self):
-        if self.busy_key:
-            return
-        if QMessageBox.question(self, '启用原 App 提问窗口联动', '启动 Codex 并启用仅监听 127.0.0.1 的本机控制通道？\n用于网页代答后收起原 App 的对应提问框。该通道具有 App 控制权限，不开放到局域网或公网。\n不会重启已运行的 App，不改变安装文件或配对。确认后保存此选择，之后客户端“启动 App”也启用联动。', QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
-            return
-        try:
-            self.preferences.save(dict(self.settings, codex_question_link=True))
-            self.settings = self.preferences.load()
-            self.codex_question_link.setChecked(True)
-        except Exception as exc:
-            self.notice.setText('无法保存联动设置，未启动 App：' + redact(str(exc)))
-            return
-        self.busy_key = 'app:codex'
-        self.set_controls_busy(True)
-        self.notice.setText('正在以提问窗口联动模式启动 Codex…')
-
-        def launch_and_connect():
-            result = self.app_launcher.launch('codex', question_link=True)
-            if self.session and self.session.store.available('codex'):
-                self.session.start(self.session.specs['codex'], remember=True)
-            return result
-        self.submit('launch-app', launch_and_connect)
 
     def set_controls_busy(self, busy):
         for card in self.cards.values():
@@ -955,7 +916,7 @@ class MainWindow(QMainWindow):
             self.notice.setText('连接操作进行中，请完成后再保存客户端设置。')
             return
         try:
-            data = {'panel_url': self.preferences.validate_url(self.url.text(), allow_empty=True), 'close_to_tray': self.close_to_tray.isChecked(), 'ask_on_close': self.ask_on_close.isChecked(), 'codex_question_link': self.codex_question_link.isChecked(), **({'language': self.settings['language']} if 'language' in self.settings else {})}
+            data = {'panel_url': self.preferences.validate_url(self.url.text(), allow_empty=True), 'close_to_tray': self.close_to_tray.isChecked(), 'ask_on_close': self.ask_on_close.isChecked(), **({'language': self.settings['language']} if 'language' in self.settings else {})}
             previous = self.preferences.snapshot()
             self.preferences.save(data)
             if bool(getattr(sys, 'frozen', False)):
@@ -986,7 +947,6 @@ class MainWindow(QMainWindow):
         self.autostart.setChecked(self.startup.enabled())
         self.close_to_tray.setChecked(self.settings.get('close_to_tray', False))
         self.ask_on_close.setChecked(self.settings.get('ask_on_close', True))
-        self.codex_question_link.setChecked(self.settings.get('codex_question_link', True))
         self.update_close_behavior()
 
     def reload_connection(self):

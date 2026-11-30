@@ -24,3 +24,7 @@ CRB's project license does not replace these upstream licenses. Keep their actua
 This is an index, not a replacement for the exact installed versions' license texts. Include notices for transitive dependencies when redistributing packages. Original Codex, DeepSeek Harness, Tailscale and ZeroTier applications/services are separate installations and are not relicensed by CRB.
 
 以上为许可索引，不是对第三方组件的重新授权。完整安装包必须保留实际依赖版本的许可文本；打包器、Qt 库、WebView2 等的再分发要求分别适用。原 AI App 与虚拟局域网 App 由使用者另外安装。
+
+## CDP scope helper
+
+The Codex CDP scope helper incorporates MIT-licensed acodex scope-discovery code. Its original notice is included in `crb/codex/cdp/LICENSE-acodex`.

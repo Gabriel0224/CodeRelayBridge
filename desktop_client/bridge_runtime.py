@@ -301,6 +301,9 @@ def load_core(key):
     return importlib.import_module('relay_bridge_bundle.' + name)
 
 def stop_core(agent, key):
+    if key == 'codex' and getattr(agent, 'cfg', {}).get('desktop_transport') == 'cdp':
+        agent.close()
+        return
     if key in {'deepseek', 'claude'}:
         agent.stop.set()
         agent.client.close()
@@ -390,7 +393,12 @@ def run_worker(key):
                     sys.modules['mac_native_runtime'] = mac_runtime
                     sys.modules['crb.platform.mac_native_runtime'] = mac_runtime
                 with boot_span('core.construct'):
-                    agent = core.HostAgent(cfg)
+                    if cfg.get('desktop_transport') == 'cdp':
+                        sys.modules['crb.codex.agent'] = core
+                        from crb.codex.cdp.host import CDPHostAgent
+                        agent = CDPHostAgent(cfg)
+                    else:
+                        agent = core.HostAgent(cfg)
             elif key == 'claude':
                 agent = core.ClaudeAgent(meter_config)
             else:
@@ -408,6 +416,7 @@ def run_worker(key):
             if meter_config.get('local_access', True):
                 from desktop_client.local_access import LocalAccess
                 meter.local_access = LocalAccess(agent, meter_config['host_id'], load_core('codex'), preview_config=meter_config)
+            agent.local_access = meter.local_access
             meter.agent = agent
             agent.connection_retry = meter.retry
             meter.client_control.bind(agent)

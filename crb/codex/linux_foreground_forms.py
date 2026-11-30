@@ -203,8 +203,13 @@ def available(desktop):
     if not (os.environ.get('WAYLAND_DISPLAY') and shutil.which('wl-copy') and shutil.which('wl-paste')):
         return False
     try:
-        return desktop_process(desktop.backend) is not None
-    except (OSError, psutil.Error):
+        with window(desktop) as form:
+
+            def document():
+                nodes = form.tree(form.root, skip_roles=('document web', 'menu bar'))
+                return any((role == 'document web' for role, _, _ in nodes.values()))
+            return bool(wait_for(document, '原 Codex 窗口未提供对话内容', seconds=2))
+    except (OSError, RuntimeError, ValueError, TimeoutError, psutil.Error, DBusErrorResponse):
         return False
 
 def chooser(w):
@@ -403,7 +408,7 @@ def checked_edit(desktop, tid, data):
     last = None
     ids = []
     while True:
-        page = desktop.owner.request('thread/turns/list', dict(threadId=tid, itemsView='full', sortDirection='desc', limit=30, cursor=cursor))
+        page = (getattr(desktop, 'owner', None) or desktop.agent.appserver).request('thread/turns/list', dict(threadId=tid, itemsView='full', sortDirection='desc', limit=30, cursor=cursor))
         for turn in page['data']:
             ids.append(turn['id'])
             if last is None:
@@ -436,7 +441,7 @@ def stored_turn_ids(desktop, tid):
     cursor = None
     visited = set()
     while True:
-        page = desktop.owner.request('thread/turns/list', dict(threadId=tid, itemsView='summary', sortDirection='desc', limit=100, cursor=cursor))
+        page = (getattr(desktop, 'owner', None) or desktop.agent.appserver).request('thread/turns/list', dict(threadId=tid, itemsView='summary', sortDirection='desc', limit=100, cursor=cursor))
         ids.extend((turn['id'] for turn in page['data']))
         cursor = page.get('nextCursor')
         if not cursor:
@@ -532,7 +537,7 @@ def edit_message(desktop, tid, payload):
         w.act(w.expect(BUTTON, SEND, parent))
 
         def accepted():
-            latest = desktop.owner.request('thread/turns/list', dict(threadId=tid, itemsView='full', sortDirection='desc', limit=1))['data']
+            latest = (getattr(desktop, 'owner', None) or desktop.agent.appserver).request('thread/turns/list', dict(threadId=tid, itemsView='full', sortDirection='desc', limit=1))['data']
             if not latest or latest[0]['id'] == payload['expectedLastTurnId']:
                 return None
             inputs = [i for i in latest[0]['items'] if i['type'] == 'userMessage']

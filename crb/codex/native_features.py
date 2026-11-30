@@ -5,9 +5,13 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import tomllib
+from crb.platform.process_launch import hidden_launch_options
 from crb.codex.native_sidebar import NativeSidebar
 from crb.codex.sidebar_ui import fork_status
 from crb.common.live_view_cache import NativeReadCache, NATIVE_READ_TTLS
@@ -94,6 +98,45 @@ def schedule_rule(value):
             raise ValueError('星期无效')
         return f'FREQ={mode.upper()};BYHOUR={hour};BYMINUTE={minute}' + (f';BYDAY={day}' if mode == 'weekly' else '')
     raise ValueError('不支持的定时方式')
+
+def review_git(cwd, args, timeout, limit):
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        executable = 'git'
+        if sys.platform == 'win32':
+            executable = shutil.which('git.exe', mode=os.X_OK)
+            if not executable:
+                for variable, relative in (('LOCALAPPDATA', 'Programs/Git/cmd/git.exe'), ('ProgramFiles', 'Git/cmd/git.exe'), ('ProgramW6432', 'Git/cmd/git.exe')):
+                    root = os.environ.get(variable)
+                    if root and (Path(root) / relative).is_file():
+                        executable = str(Path(root) / relative)
+                        break
+            if not executable:
+                raise RuntimeError('目标电脑找不到 Git，安装 Git 后可查看代码差异。')
+        try:
+            process = subprocess.Popen([executable, '--no-pager', '-C', cwd, *args], cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=err, env={**os.environ, 'LC_ALL': 'C'}, **hidden_launch_options())
+        except FileNotFoundError as exc:
+            raise RuntimeError('目标电脑找不到 Git，安装 Git 后可查看代码差异。') from exc
+        deadline = time.monotonic() + timeout
+        try:
+            while process.poll() is None:
+                if os.fstat(out.fileno()).st_size > limit or os.fstat(err.fileno()).st_size > 32768:
+                    process.kill()
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError('目标电脑的 Git 审阅超时，请检查仓库后重试。')
+                try:
+                    process.wait(timeout=min(0.05, remaining))
+                except subprocess.TimeoutExpired:
+                    continue
+            process.wait(timeout=2)
+            out.seek(0)
+            err.seek(0)
+            return (process.returncode, out.read(limit + 1), err.read(2000))
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=2)
 
 def public_schedule(rule):
     parts = dict(re.findall('(\\w+)=([^;\\s]+)', str(rule)))
@@ -275,7 +318,7 @@ class NativeFeatures:
         if not cwd or not Path(cwd).is_dir():
             raise ValueError('目标项目目录不可用')
         view = payload.get('view', 'unstaged')
-        args = ['git', '--no-pager', '-C', cwd, 'diff', '--no-ext-diff', '--no-textconv']
+        args = ['diff', '--no-ext-diff', '--no-textconv']
         if view == 'staged':
             args += ['--cached']
         elif view == 'branch':
@@ -287,34 +330,17 @@ class NativeFeatures:
             raise ValueError('审阅范围无效')
         path = text(payload.get('path'), 32768)
         args += ['--', path] if path else ['--']
-        kwargs = {'cwd': cwd, 'stdout': subprocess.PIPE, 'stderr': subprocess.PIPE}
-        if os.name == 'nt':
-            kwargs['creationflags'] = subprocess.CREATE_NO_WINDOW
-        import tempfile
-        with tempfile.TemporaryFile() as err:
-            kwargs['stderr'] = err
-            process = subprocess.Popen(args, **kwargs)
-            import threading
-            timer = threading.Timer(15, process.kill)
-            timer.start()
-            try:
-                raw = process.stdout.read(512 * 1024 + 1)
-                truncated = len(raw) > 512 * 1024
-                if truncated:
-                    process.kill()
-                process.wait(timeout=3)
-                if process.returncode and (not truncated):
-                    probe = subprocess.run(['git', '-C', cwd, 'rev-parse', '--is-inside-work-tree'], capture_output=True, timeout=4, env={**os.environ, 'LC_ALL': 'C'}, creationflags=kwargs.get('creationflags', 0))
-                    if probe.returncode == 128 and b'not a git repository' in probe.stderr or (probe.returncode == 0 and probe.stdout.strip() == b'false'):
-                        return {'ok': True, 'diff': '', 'truncated': False, 'cwd': cwd, 'view': view, 'gitWorktree': False, 'notice': '这个对话的目录不在 Git 工作区内。'}
-                    err.seek(0)
-                    raise RuntimeError('Git 审阅失败：' + err.read(2000).decode('utf-8', errors='replace'))
-                return {'ok': True, 'diff': raw[:512 * 1024].decode('utf-8', errors='replace'), 'truncated': truncated, 'cwd': cwd, 'view': view}
-            finally:
-                timer.cancel()
-                if process.poll() is None:
-                    process.kill()
-                process.stdout.close()
+        status, worktree, error = review_git(cwd, ['rev-parse', '--is-inside-work-tree'], 4, 256)
+        if status == 128 and b'not a git repository' in error or (status == 0 and worktree.strip() == b'false'):
+            return {'ok': True, 'diff': '', 'truncated': False, 'cwd': cwd, 'view': view, 'gitWorktree': False, 'notice': '这个对话的目录不在 Git 工作区内。'}
+        if status or worktree.strip() != b'true':
+            raise RuntimeError('Git 工作区检查失败：' + error.decode('utf-8', errors='replace'))
+        limit = 512 * 1024
+        status, output, error = review_git(cwd, args, 15, limit)
+        truncated = len(output) > limit
+        if status and (not truncated):
+            raise RuntimeError('Git 审阅失败：' + error.decode('utf-8', errors='replace'))
+        return {'ok': True, 'diff': output[:limit].decode('utf-8', errors='replace'), 'truncated': truncated, 'cwd': cwd, 'view': view}
 
     def execute(self, action, tid, payload):
         operation = payload.get('operation')

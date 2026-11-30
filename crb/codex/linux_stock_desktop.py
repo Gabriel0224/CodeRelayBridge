@@ -16,25 +16,30 @@ class LinuxStockDesktopQueue(StockDesktopQueue):
         self.side_lock = threading.Lock()
         LinuxDesktopQueue.__init__(self, agent, backend)
         agent.appserver.request('thread/list', {'limit': 1}, timeout=5)
+        from crb.codex.linux_foreground_forms import available
+        self.form_actions = ()
+        if available(self):
+            self.form_lock = threading.Lock()
+            self.form_actions = ('edit_user_turn',)
+            self.actions = (*self.actions, *self.form_actions)
+            self.direct_actions = self.direct_actions.union(self.form_actions)
+
+    def execute(self, command):
+        if command['action'] == 'edit_user_turn' and 'edit_user_turn' in self.form_actions:
+            from crb.codex.linux_foreground_forms import edit_message
+            if not self.form_lock.acquire(blocking=False):
+                raise ValueError('原 App 正在处理另一项前台操作')
+            try:
+                return edit_message(self, command['thread'], json.loads(command['text']))
+            finally:
+                self.form_lock.release()
+        return super().execute(command)
 
     def owns(self, tid):
         return LinuxDesktopQueue.owns(self, tid)
 
     def open_thread(self, tid):
         return LinuxDesktopQueue.open_thread(self, str(UUID(tid)))
-
-    def execute(self, command):
-        if command['action'] == 'send':
-            raw = command.get('text')
-            try:
-                payload = json.loads(raw) if isinstance(raw, str) else None
-            except ValueError:
-                payload = None
-            if isinstance(payload, dict) and payload.get('relayMessageVersion') == 1:
-                if payload.get('attachments', []) != []:
-                    raise ValueError('当前连接只支持纯文字消息')
-                command = {**command, 'text': payload.get('text')}
-        return super().execute(command)
 
     def send_side(self, parent, child, message, command_id):
         with self.agent.lock:

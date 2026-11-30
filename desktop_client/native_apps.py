@@ -113,73 +113,6 @@ def dispatch(target):
     else:
         raise ClientError('不支持的桌面 App 启动方式。')
 
-def activate_windows_question_link(app_id):
-    """MSIX activation, with a fixed loopback-only UI channel; no shell script."""
-    import ctypes
-    from ctypes import wintypes
-    import uuid
-    import pythoncom
-    if sys.platform != 'win32' or not app_id.startswith('OpenAI.Codex_') or '!' not in app_id:
-        raise ClientError('此联动启动方式仅支持 Windows 官方 Codex 桌面 App。')
-
-    class GUID(ctypes.Structure):
-        _fields_ = [('data1', wintypes.DWORD), ('data2', wintypes.WORD), ('data3', wintypes.WORD), ('data4', ctypes.c_ubyte * 8)]
-    clsid = GUID.from_buffer_copy(uuid.UUID('45ba127d-10a8-46ea-8ab7-56ea9078943c').bytes_le)
-    iid = GUID.from_buffer_copy(uuid.UUID('2e941141-7f97-4756-ba1d-9decde894a3d').bytes_le)
-    ole = ctypes.OleDLL('ole32')
-    create = ole.CoCreateInstance
-    create.argtypes = [ctypes.POINTER(GUID), ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)]
-    create.restype = ctypes.c_long
-    pointer = ctypes.c_void_p()
-    pythoncom.CoInitialize()
-    try:
-        hr = create(ctypes.byref(clsid), None, 4, ctypes.byref(iid), ctypes.byref(pointer))
-        if hr < 0 or not pointer:
-            raise ClientError('Windows 未能创建 Codex 应用启动器。')
-        table = ctypes.cast(pointer, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
-        activate = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD))(table[3])
-        pid = wintypes.DWORD()
-        hr = activate(pointer, app_id, '--remote-debugging-address=127.0.0.1 --remote-debugging-port=19489', 2, ctypes.byref(pid))
-        if hr < 0:
-            raise ClientError('Windows 未能以提问窗口联动模式启动 Codex。')
-        return pid.value
-    finally:
-        if pointer:
-            table = ctypes.cast(pointer, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
-            ctypes.WINFUNCTYPE(wintypes.ULONG, ctypes.c_void_p)(table[2])(pointer)
-        pythoncom.CoUninitialize()
-
-def dispatch_question_link(target):
-    if target.method not in {'windows-app', 'mac-app', 'linux-desktop'}:
-        raise ClientError('该桌面 App 安装方式尚未验证提问窗口联动。')
-    import socket
-    with socket.socket() as probe:
-        try:
-            probe.bind(('127.0.0.1', 19489))
-        except OSError as exc:
-            raise ClientError('本机联动端口已占用，未启动或重启 App。') from exc
-    flags = ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=19489']
-    if target.method == 'windows-app':
-        activate_windows_question_link(target.value)
-    elif target.method == 'mac-app':
-        try:
-            info = plistlib.loads((Path(target.value) / 'Contents/Info.plist').read_bytes())
-        except (OSError, ValueError, plistlib.InvalidFileException) as exc:
-            raise ClientError('未能核验 Codex App 身份，未启动。') from exc
-        if info.get('CFBundleIdentifier') != 'com.openai.codex':
-            raise ClientError('不是 Codex App，未启用控制通道。')
-        result = subprocess.run(['/usr/bin/open', '-a', target.value, '--args', *flags], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=12, start_new_session=True, env=external_app_environment())
-        if result.returncode:
-            raise ClientError('macOS 未能联动启动 Codex App。')
-    else:
-        image = Path('/usr/lib/chatgpt/ChatGPT')
-        entry = Path(target.value)
-        if entry.name not in {'chatgpt.desktop', 'codex.desktop'} or not image.is_file():
-            raise ClientError('该 Linux Codex 安装方式尚未验证，未启动。')
-        if 'x-scheme-handler/codex' not in entry.read_text(encoding='utf-8'):
-            raise ClientError('Linux 桌面入口不是 Codex，未启动。')
-        subprocess.Popen([str(image), *flags], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, start_new_session=True, env=external_app_environment())
-
 def desktop_roots(key, rows):
     """Only desktop App roots, not their renderer/helper children or Codex CLI."""
     candidates = [row for row in rows if native_app_running(key, [row])]
@@ -268,26 +201,23 @@ def request_verified_app_close(roots, checker, expected_bundle_id=None):
 
 class DesktopAppLauncher:
 
-    def __init__(self, processes=None, finder=None, start=None, sleep=time.sleep, clock=time.monotonic, stop=None, link_start=None):
+    def __init__(self, processes=None, finder=None, start=None, sleep=time.sleep, clock=time.monotonic, stop=None):
         self.processes = processes or process_rows
         self.finder = finder or find_target
         self.start = start or dispatch
-        self.link_start = link_start or dispatch_question_link
         self.stop = stop or request_app_close
         self.sleep, self.clock = (sleep, clock)
         self.lock = threading.Lock()
 
-    def launch(self, key, timeout=10, question_link=False):
+    def launch(self, key, timeout=10):
         if key not in TITLES:
             raise ClientError('该应用尚未支持从客户端启动。')
         title = TITLES[key]
-        if question_link and key != 'codex':
-            raise ClientError('此联动启动方式仅支持 Codex。')
         with self.lock:
             if native_app_running(key, self.processes()):
                 return f'{title} 桌面 App 已在运行，未重复启动。'
             target = self.finder(key)
-            (self.link_start if question_link else self.start)(target)
+            self.start(target)
             deadline = self.clock() + timeout
             while True:
                 if native_app_running(key, self.processes()):

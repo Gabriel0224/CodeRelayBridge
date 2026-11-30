@@ -21,8 +21,7 @@ def unique_title(home, tid):
         return row[0] if found == [(tid,)] else None
 
 def desktop_process(backend):
-    parent = desktop_parent(backend)
-    return parent if parent and '--force-renderer-accessibility' in parent.cmdline() else None
+    return desktop_parent(backend)
 
 class QuestionWindow:
 
@@ -45,7 +44,15 @@ class QuestionWindow:
         dbus = ('org.freedesktop.DBus', '/org/freedesktop/DBus')
         apps = self.call(registry, 'org.a11y.atspi.Accessible', 'GetChildren')[0]
         matches = [app for app in apps if self.call(dbus, 'org.freedesktop.DBus', 'GetConnectionUnixProcessID', 's', (app[0],))[0] == pid]
-        return matches[0] if len(matches) == 1 else None
+        if len(matches) != 1:
+            return None
+        root = matches[0]
+        accessible = 'org.a11y.atspi.Accessible'
+        frames = self.call(root, accessible, 'GetChildren')[0]
+        for node in [root, *(f for f in frames if f[0] == root[0] and f[1] != '/org/a11y/atspi/null')]:
+            self.call(node, accessible, 'GetAttributes')
+            self.call(node, accessible, 'GetRelationSet')
+        return root
 
     def tree(self, root, *, all_names=False, skip_roles=()):
         pending = [(root, None)]
@@ -61,7 +68,7 @@ class QuestionWindow:
             if all_names or role in ('document web', 'section', 'static', 'push button', 'button', 'radio button', 'entry', 'scroll pane'):
                 name = self.call(address, 'org.freedesktop.DBus.Properties', 'Get', 'ss', ('org.a11y.atspi.Accessible', 'Name'))[0][1]
             children = [] if role in skip_roles else self.call(address, 'org.a11y.atspi.Accessible', 'GetChildren')[0]
-            children = [c for c in children if c[0] == root[0]]
+            children = [c for c in children if c[0] == root[0] and c[1] != '/org/a11y/atspi/null']
             nodes[address] = (role, name, parent)
             pending.extend(((child, address) for child in reversed(children)))
         return nodes

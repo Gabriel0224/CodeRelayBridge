@@ -38,6 +38,7 @@ if os.name != 'nt':
 from crb.codex.ipc import AppToolsUnavailable, DesktopAppTools, MacNativeAppTools, DesktopIPC, apply_patches, desktop_app_tool_paths
 import crb.updates.native_updates as software_updates
 from crb.codex.read_progress import ReadProgress
+from crb.platform.process_launch import hidden_launch_options
 from crb.codex.native_features import NativeFeatures, public_metadata
 from crb.codex.question_ui import CodexQuestionUI
 from crb.codex.queue_protocol import NativeQueueProtocol
@@ -383,6 +384,11 @@ class AppServer:
                             stream.close()
                         except OSError:
                             pass
+
+def desktop_queue_actions(agent, desktop):
+    actions = set(desktop.actions)
+    actions.update(('software_check', 'secure_software_update'))
+    return sorted(actions)
 
 def find_codex_binary(config):
     candidates = [config.get('codex_bin'), '/usr/lib/chatgpt/resources/codex', '/Applications/ChatGPT.app/Contents/Resources/codex', '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex']
@@ -1267,7 +1273,7 @@ def public_pending_requests(requests, items, thread_id):
         if item:
             result['item'] = {key: item[key][:30000] if isinstance(item[key], str) else item[key] for key in ('type', 'text', 'detail') if key in item}
         if method == 'item/commandExecution/requestApproval':
-            for key in ('command', 'commandActions', 'proposedExecpolicyAmendment', 'networkApprovalContext', 'availableDecisions', 'additionalPermissions'):
+            for key in ('command', 'commandActions', 'proposedExecpolicyAmendment', 'proposedNetworkPolicyAmendments', 'networkApprovalContext', 'availableDecisions', 'additionalPermissions'):
                 if key in params:
                     result[key] = params[key]
         elif method == 'item/fileChange/requestApproval':
@@ -1324,7 +1330,7 @@ def pending_request_reply(method, params, payload):
         decision = response.get('decision')
         allowed = {'accept', 'acceptForSession', 'decline', 'cancel'}
         if method == 'item/commandExecution/requestApproval':
-            allowed.add('acceptWithExecpolicyAmendment')
+            allowed.update(('acceptWithExecpolicyAmendment', 'applyNetworkPolicyAmendment'))
         decision_name = next(iter(decision)) if isinstance(decision, dict) and len(decision) == 1 else decision
         if not isinstance(decision_name, str) or decision_name not in allowed:
             raise ValueError('不支持的确认选项')
@@ -1348,6 +1354,11 @@ def pending_request_reply(method, params, payload):
             expected = proposed.get('execpolicy_amendment') if isinstance(proposed, dict) else proposed
             if not isinstance(expected, list) or not isinstance(amendment, dict) or amendment.get('execpolicy_amendment') != expected:
                 raise ValueError('自定义规则必须与桌面请求提出的规则一致')
+        elif decision_name == 'applyNetworkPolicyAmendment':
+            amendment = decision[decision_name]
+            proposed = params.get('proposedNetworkPolicyAmendments')
+            if not isinstance(amendment, dict) or set(amendment) != {'network_policy_amendment'} or (not isinstance(proposed, list)) or (amendment['network_policy_amendment'] not in proposed) or (not isinstance(amendment['network_policy_amendment'], dict)) or (set(amendment['network_policy_amendment']) != {'host', 'action'}) or (amendment['network_policy_amendment']['action'] not in ('allow', 'deny')) or (not isinstance(amendment['network_policy_amendment']['host'], str)) or (not amendment['network_policy_amendment']['host']):
+                raise ValueError('网络规则必须与原 App 提出的主机和规则完全一致')
         elif not isinstance(decision, str):
             raise ValueError('确认选项格式错误')
         route = 'thread-follower-command-approval-decision' if method == 'item/commandExecution/requestApproval' else 'thread-follower-file-approval-decision'
@@ -1418,6 +1429,7 @@ class HostAgent:
         self.commands = queue.Queue()
         self.watch_commands = queue.Queue()
         self.read_commands = queue.Queue()
+        self.review_commands = queue.Queue()
         self.attach_commands = queue.Queue()
         self.read_state_commands = queue.Queue()
         self.software_lock = threading.RLock()
@@ -1471,14 +1483,13 @@ class HostAgent:
         self.receipt_wakeup = threading.Event()
         self.relay_generation = None
         self.last_error = ''
-        binary = find_codex_binary(config)
+        binary = None if config.get('desktop_transport') == 'cdp' else find_codex_binary(config)
         self.appserver = AppServer(binary, self.home, reuse_reads=True, binary_resolver=lambda: find_codex_binary(self.cfg)) if binary else None
         self.history_reader = NativeHistoryReader(self.home)
         self.mac_native_runtime = None
         if sys.platform == 'darwin' and self.appserver:
             from crb.platform.mac_native_runtime import MacNativeRuntime
             self.mac_native_runtime = MacNativeRuntime(self.app_tools.directory, self.home, lambda: self.appserver)
-            self.app_tools.ensure_ready = self.mac_native_runtime.ensure
         self.journal = Path(config['state_dir']).expanduser() / 'commands.sqlite'
         self.journal.parent.mkdir(parents=True, exist_ok=True, mode=448)
         self.read_progress = ReadProgress(self.journal)
@@ -1595,7 +1606,7 @@ class HostAgent:
                 thread['unread'] = tid in unread
                 self.dirty.add(tid)
         for tid, view in self.last_sent.items():
-            if isinstance(view, dict):
+            if isinstance(view, dict) and (not str(view.get('readReceipt', '')).startswith('native:')):
                 view['unread'] = tid in unread
                 view['readReceipt'] = self.read_progress.receipt(tid)
         self.unread_threads = unread
@@ -2912,7 +2923,7 @@ class HostAgent:
         escaped_path = app_path.replace("'", "''")
         stop_script = '\n$configured = \'%s\'\nfunction Get-CodexPids {\n  @(Get-CimInstance Win32_Process -Filter "Name = \'ChatGPT.exe\'" |\n    Where-Object { $_.ExecutablePath -and\n      ($_.ExecutablePath -like \'*\\OpenAI.Codex_*\' -or\n       ($configured -and $_.ExecutablePath -eq $configured)) } |\n    Select-Object -ExpandProperty ProcessId)\n}\n$running = @(Get-CodexPids)\nforeach ($procId in $running) { & taskkill.exe /PID $procId /T *> $null }\n$deadline = (Get-Date).AddSeconds(15)\ndo {\n  $remaining = @(Get-CodexPids)\n  if ($remaining.Count -eq 0) { exit 0 }\n  Start-Sleep -Milliseconds 500\n} while ((Get-Date) -lt $deadline)\nforeach ($procId in $remaining) { & taskkill.exe /F /PID $procId /T *> $null }\nStart-Sleep -Seconds 1\nif (@(Get-CodexPids).Count -gt 0) { exit 2 }\nexit 0\n' % escaped_path
         try:
-            stopped = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', stop_script], stdin=subprocess.DEVNULL, capture_output=True, timeout=35, check=False)
+            stopped = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', stop_script], stdin=subprocess.DEVNULL, capture_output=True, timeout=35, check=False, **hidden_launch_options())
         except (OSError, subprocess.SubprocessError):
             return {'clientRestarted': False, 'restartWarning': f'{status}，但无法关闭旧 Codex；请在目标电脑手动重启'}
         if stopped.returncode != 0:
@@ -2930,7 +2941,7 @@ class HostAgent:
                 return {'clientRestarted': False, 'restartWarning': f'{status}，旧 Codex 已退出，但新客户端未能启动'}
         probe_script = '\n$configured = \'%s\'\n$deadline = (Get-Date).AddSeconds(20)\ndo {\n  $running = @(Get-CimInstance Win32_Process -Filter "Name = \'ChatGPT.exe\'" |\n    Where-Object { $_.ExecutablePath -and\n      ($_.ExecutablePath -like \'*\\OpenAI.Codex_*\' -or\n       ($configured -and $_.ExecutablePath -eq $configured)) })\n  if ($running.Count -gt 0) { exit 0 }\n  Start-Sleep -Milliseconds 500\n} while ((Get-Date) -lt $deadline)\nexit 3\n' % escaped_path
         try:
-            started = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', probe_script], stdin=subprocess.DEVNULL, capture_output=True, timeout=25, check=False)
+            started = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', probe_script], stdin=subprocess.DEVNULL, capture_output=True, timeout=25, check=False, **hidden_launch_options())
             if started.returncode == 0:
                 return {'clientRestarted': True}
         except (OSError, subprocess.SubprocessError):
@@ -3199,6 +3210,13 @@ class HostAgent:
             lane = self.watch_commands
         elif action in ('load_older', 'native_read'):
             lane = self.read_commands
+            if action == 'native_read':
+                try:
+                    query = json.loads(command.get('text') or '{}')
+                except (ValueError, TypeError):
+                    query = None
+                if isinstance(query, dict) and query.get('operation') == 'review':
+                    lane = self.review_commands
         elif action == 'attach_thread':
             lane = self.attach_commands
         elif action == 'mark_read':
@@ -3256,7 +3274,7 @@ class HostAgent:
         if getattr(desktop_queue, 'queue_desktop', False) is True:
             if action in ('watch', 'attach_thread', 'send', 'refresh_thread') or action in getattr(desktop_queue, 'direct_actions', ()):
                 return desktop_queue.execute(command)
-            if action not in desktop_queue.actions:
+            if action not in desktop_queue_actions(self, desktop_queue):
                 raise ValueError('此操作需要原 App 的完整联动接口')
         if action == 'watch':
             with self.lock:
@@ -3349,7 +3367,7 @@ class HostAgent:
         if action in ('native_read', 'native_action'):
             if getattr(desktop_queue, 'queue_desktop', False) is True and payload.get('operation') == 'refresh_thread' and (action == 'native_read'):
                 return desktop_queue.execute({**command, 'action': 'refresh_thread'})
-            if getattr(desktop_queue, 'queue_desktop', False) is True and (not callable(getattr(desktop_queue, 'desktop_tool', None))) and (payload.get('operation') != 'side_workbench') and (not (action == 'native_read' and payload.get('operation') in ('permissions', 'metadata', 'review'))):
+            if getattr(desktop_queue, 'queue_desktop', False) is True and (not callable(getattr(desktop_queue, 'desktop_tool', None))) and (payload.get('operation') != 'side_workbench') and (not (action == 'native_read' and payload.get('operation') in ('permissions', 'metadata', 'review', 'tasks', 'tools', 'fork_status'))) and (not (action == 'native_action' and payload.get('operation') in ('skill_enabled', 'plugin_enabled', 'mcp_enabled'))):
                 raise ValueError('当前连接尚未接入此项桌面操作')
             return NativeFeatures(self, command.get('id')).execute(action, tid, payload)
         if action in ('update_permissions', 'update_settings', 'project_create', 'project_delete', 'project_rename', 'project_update_roots', 'new_thread', 'archive', 'unarchive'):
@@ -4302,7 +4320,7 @@ class HostAgent:
             self.live_view_caches.pop(next(iter(self.live_view_caches)))
 
     def run(self):
-        lanes = (self.commands, self.watch_commands, self.read_commands, self.attach_commands, self.read_state_commands)
+        lanes = (self.commands, self.watch_commands, self.read_commands, self.review_commands, self.attach_commands, self.read_state_commands)
         for lane in lanes:
             threading.Thread(target=self.command_loop, args=(lane,), daemon=True).start()
         threading.Thread(target=self.native_receipt_loop, daemon=True).start()
@@ -4371,7 +4389,7 @@ class HostAgent:
                     pending_results = list(self.results.items())
                     payload = {'host': self.cfg['host_id'], 'label': self.cfg['label'], 'desktopConnected': bool(self.ipc and self.ipc.connected), 'terminal': self.terminal_info, 'capabilities': {'queueResume': True, 'nativeSidebar': True, 'nativeReadCache': True, 'sideWorkbench': bool(self.appserver and self.ipc and self.ipc.connected and getattr(self.ipc, 'supports_side_workbench', False)), 'foregroundThreadWatch': getattr(self.ipc, 'queue_desktop', False) is True, 'nativeReadCacheScope': NativeFeatures(self).cache_scope(), 'nativeLiveOutput': bool(getattr(self, 'native_live_output_available', False)), 'editHistory': True, 'newThreadSettings': True, 'softwarePackages': ['codex']}, 'catalog': [row.copy() for row in self.catalog], 'projects': self.projects, 'models': self.models, 'views': views}
                     if getattr(self.ipc, 'queue_desktop', False) is True:
-                        actions = self.ipc.actions
+                        actions = desktop_queue_actions(self, self.ipc)
                         payload['capabilities'].update(actions=list(actions), queueResume='queue_resume' in actions, nativeSidebar=getattr(self.ipc, 'native_sidebar', False) is True, nativeReadCache='native_read' in actions, editHistory='edit_user_turn' in actions, editHistoryViaDesktopForm='edit_user_turn' in getattr(self.ipc, 'form_actions', ()), newThreadSettings='new_thread' in actions, desktopQueue=True)
                 results = {}
                 result_bytes = 0

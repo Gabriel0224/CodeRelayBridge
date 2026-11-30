@@ -96,6 +96,15 @@ function renderApprovalRequest(card, request) {
         acceptWithExecpolicyAmendment: {execpolicy_amendment: amendment}
       }}, card), true);
   }
+  if (command && offered('applyNetworkPolicyAmendment')) {
+    for (const rule of request.proposedNetworkPolicyAmendments || []) {
+      if (!rule || typeof rule.host !== 'string' || !['allow', 'deny'].includes(rule.action)) continue;
+      requestButton(actions, `${rule.action === 'allow' ? '允许' : '拒绝'}并记住网络规则：${rule.host}`,
+        () => answerPendingRequest(request, {decision: {
+          applyNetworkPolicyAmendment: {network_policy_amendment: rule}
+        }}, card), true);
+    }
+  }
   card.append(actions);
 }
 

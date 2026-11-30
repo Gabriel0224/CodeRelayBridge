@@ -76,8 +76,11 @@ def stock_backend(home):
             if sys.platform == 'darwin':
                 if executable != cli:
                     continue
-            elif executable.name.lower() != 'codex.exe' or executable.parent.parent != cli_dir or (not re.fullmatch('[0-9a-f]{16}', executable.parent.name)) or (windows_session_id(proc.pid) != session):
-                continue
+            else:
+                bundled = app_exe.parent / 'resources' / 'codex.exe'
+                cached = executable.name.lower() == 'codex.exe' and executable.parent.parent == cli_dir and re.fullmatch('[0-9a-f]{16}', executable.parent.name)
+                if executable != bundled and (not cached) or windows_session_id(proc.pid) != session:
+                    continue
             for ancestor in proc.parents()[:4]:
                 if ancestor.username() != user or Path(ancestor.exe()) != app_exe:
                     continue
@@ -89,6 +92,9 @@ def stock_backend(home):
                 break
         except (OSError, psutil.Error):
             continue
+    if sys.platform == 'win32' and len(candidates) > 1:
+        parents = {(gui.pid, parent.pid) for gui, child in candidates for parent in child.parents()}
+        candidates = [(gui, child) for gui, child in candidates if (gui.pid, child.pid) not in parents]
     if len(candidates) != 1:
         raise ConnectionError('没有唯一匹配的原 Codex 桌面后端')
     return candidates[0]

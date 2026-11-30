@@ -229,7 +229,7 @@ class SshTerminalSession:
         command.append(f'{user}@{hostname}')
         kind = str(self.config.get('kind') or 'posix').lower()
         if kind == 'windows':
-            remote = 'pwsh.exe -NoLogo -NoProfile -WindowStyle Hidden -NoExit'
+            remote = 'pwsh.exe -NoLogo -NoProfile -NoExit'
             if self.cwd:
                 escaped = self.cwd.replace("'", "''").replace('\r', '').replace('\n', '')
                 bootstrap = "if (Test-Path -LiteralPath '" + escaped + "' -PathType Container) { Set-Location -LiteralPath '" + escaped + "' }"
@@ -834,7 +834,16 @@ class Relay:
                     raise ValueError('目标客户端的应用桥接已断开；请检查目标机原 App，并在客户端点击“启动桥接”重新连接')
                 raise ValueError('该功能尚未接入目标应用的原生接口')
             thread_actions = {'watch', 'mark_read', 'send', 'steer', 'archive', 'unarchive', 'move_project', 'update_settings', 'fetch_asset', 'edit_user_turn', 'edit_last_user_turn', 'update_permissions', 'load_older', 'attach_thread', 'rename_thread', 'fork_thread', 'upload_asset_chunk', 'attach_local_file', 'queue_edit', 'queue_delete', 'queue_send_now', 'queue_reorder', 'queue_resume', 'resolve_request', 'answer_choice', 'question_control', 'native_read', 'native_action'}
-            if action in thread_actions and (not any((row['id'] == tid for row in h['catalog']))):
+            global_native = False
+            if not tid and capabilities.get('desktopTransport') == 'cdp':
+                try:
+                    native_payload = json.loads(text or '{}')
+                except (ValueError, TypeError):
+                    native_payload = {}
+                if isinstance(native_payload, dict):
+                    operation = native_payload.get('operation', '')
+                    global_native = action == 'native_read' and operation in ('sidebar', 'project_status') or (action == 'native_action' and isinstance(operation, str) and operation.startswith('sidebar_')) or (action == 'resolve_request' and native_payload.get('method') == 'mcpServer/elicitation/request' and str(native_payload.get('requestId', '')).startswith('cdp-folder-'))
+            if action in thread_actions and (not global_native) and (not any((row['id'] == tid for row in h['catalog']))):
                 raise ValueError('没有找到该对话')
         cid = cid or str(uuid.uuid4())
         uuid.UUID(cid)
