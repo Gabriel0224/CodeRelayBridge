@@ -98,7 +98,7 @@ class CDPHostAgent(HostAgent):
             self.stop.wait(0.6)
 
     def run(self):
-        lanes = (self.commands, self.watch_commands, self.read_commands, self.review_commands, self.attach_commands, self.read_state_commands, self.quota_commands)
+        lanes = (self.commands, self.watch_commands, self.read_commands, self.review_commands, self.attach_commands, self.read_state_commands)
         for lane in lanes:
             threading.Thread(target=self.command_loop, args=(lane,), daemon=True).start()
         threading.Thread(target=self.native_loop, daemon=True, name='codex-cdp').start()
