@@ -67,6 +67,12 @@ def check(role):
         context = ssl.create_default_context()
         assert context.check_hostname and context.verify_mode == ssl.CERT_REQUIRED
 
+    def windows_terminal_runtime():
+        if sys.platform == 'win32' and getattr(sys, 'frozen', False):
+            folder = Path(sys._MEIPASS) / 'winpty'
+            for name in ('conpty.dll', 'OpenConsole.exe', 'winpty.dll', 'winpty-agent.exe'):
+                assert (folder / name).is_file(), name
+
     def role_payload():
         if role == 'client':
             from desktop_client.bridge_runtime import load_core
@@ -110,6 +116,6 @@ def check(role):
             from importlib.util import find_spec
             assert find_spec('tests') is None
             assert not any((name.startswith(('tests.', 'desktop_client.test_', 'desktop_server.test_')) for name in sys.modules))
-    for name, operation in (('identity', identity), ('runtime_dependencies', dependencies), ('unicode_atomic_state_and_hash_validation', isolated_state), ('ed25519_dependency', signatures), ('tls_verification', tls), ('stable_persisted_filenames', persisted_names), ('role_payload', role_payload), ('development_tests_absent', local_tests_absent)):
+    for name, operation in (('identity', identity), ('runtime_dependencies', dependencies), ('unicode_atomic_state_and_hash_validation', isolated_state), ('ed25519_dependency', signatures), ('tls_verification', tls), ('stable_persisted_filenames', persisted_names), ('role_payload', role_payload), ('windows_terminal_runtime', windows_terminal_runtime), ('development_tests_absent', local_tests_absent)):
         run(name, operation)
     return {'passed': all((row['passed'] for row in rows)), 'checks': rows, 'role': role, 'version': VERSION, 'edition': edition(), 'frozen': bool(getattr(sys, 'frozen', False)), 'developmentTestsRequired': False, 'configurationChanged': False, 'originalAppsChanged': False}

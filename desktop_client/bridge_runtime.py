@@ -517,7 +517,12 @@ def package_probe():
     result['question_contract'] = question_contract_probe(load_core('codex'))
     result['edition_contract'] = edition_contract_probe(load_core('codex'))
     result['review_contract'] = review_contract_probe(load_core('deepseek'))
-    result['passed'] = all(result['question_contract'].values()) and result['no_external_bridge_imports'] and all(result['edition_contract'].values()) and all(result['review_contract'].values())
+    terminal_runtime_complete = True
+    if sys.platform == 'win32' and result['frozen']:
+        terminal_root = Path(sys._MEIPASS) / 'winpty'
+        result['terminal_runtime'] = {name: (terminal_root / name).is_file() for name in ('conpty.dll', 'OpenConsole.exe', 'winpty.dll', 'winpty-agent.exe')}
+        terminal_runtime_complete = all(result['terminal_runtime'].values())
+    result['passed'] = all(result['question_contract'].values()) and result['no_external_bridge_imports'] and all(result['edition_contract'].values()) and all(result['review_contract'].values()) and terminal_runtime_complete
     return result
 
 def review_contract_probe(harness_core):

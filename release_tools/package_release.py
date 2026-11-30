@@ -44,6 +44,10 @@ def notices(root):
     versions = {}
     directory = root / 'LICENSES'
     directory.mkdir()
+    if sys.platform == 'win32':
+        terminal_notice = directory / 'Microsoft-Terminal'
+        terminal_notice.mkdir()
+        shutil.copy2(ROOT / 'crb/terminal/LICENSE-OpenConsole', terminal_notice / 'LICENSE.txt')
     for name in names:
         dist = importlib.metadata.distribution(name)
         versions[name] = dist.version

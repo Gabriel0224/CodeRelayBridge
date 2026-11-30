@@ -323,6 +323,11 @@ class SshTerminalSession:
                 return
             if self.master_fd is not None:
                 fcntl.ioctl(self.master_fd, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
+                if self.process.poll() is None:
+                    try:
+                        os.killpg(self.process.pid, signal.SIGWINCH)
+                    except ProcessLookupError:
+                        pass
 
     def close(self):
         with self.changed:

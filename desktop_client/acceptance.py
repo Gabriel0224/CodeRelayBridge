@@ -51,16 +51,22 @@ def feature_probe():
             term.close()
         result['checks']['terminal_process_closed'] = term.process.poll() is not None
     harness = load_core('deepseek')
-    cfg = ConnectionStore().load('deepseek')
-    client = harness.HarnessClient(cfg.get('harness_home'), cfg.get('harness_url', 'http://127.0.0.1:19387'))
+    client = None
     try:
+        cfg = ConnectionStore().load('deepseek')
+        client = harness.HarnessClient(cfg.get('harness_home'), cfg.get('harness_url', 'http://127.0.0.1:19387'))
         sessions = client.rpc('session/list', {'_request': {}})
         models = client.rpc('session/modelCatalog')
         result['checks']['deepseek_native_sessions'] = isinstance(sessions.get('items'), list)
         result['deepseek_session_count'] = len(sessions.get('items', []))
         result['checks']['deepseek_native_models'] = len(harness.public_models(models)) > 0
+    except Exception as exc:
+        result['checks']['deepseek_native_sessions'] = False
+        result['checks']['deepseek_native_models'] = False
+        result['unavailable'] = {'deepseek': type(exc).__name__}
     finally:
-        client.close()
+        if client is not None:
+            client.close()
     result['all_passed'] = all(result['checks'].values())
     return result
 

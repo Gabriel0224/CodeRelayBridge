@@ -12,6 +12,7 @@ CRB's project license does not replace these upstream licenses. Keep their actua
 | psutil | https://github.com/giampaolo/psutil | Process ownership and lifecycle checks |
 | PyYAML | https://github.com/yaml/pyyaml | Supported desktop configuration parsing |
 | websocket-client | https://github.com/websocket-client/websocket-client | Desktop connection transport |
+| Microsoft OpenConsole / ConPTY | [MIT license](crb/terminal/LICENSE-OpenConsole), https://github.com/microsoft/terminal | Windows terminal runtime companion |
 | pywin32 / pywinpty | https://github.com/mhammond/pywin32 ; https://github.com/andfoy/pywinpty | Windows system/terminal bindings |
 | cryptography / cffi | https://github.com/pyca/cryptography ; https://cffi.readthedocs.io/ | Signed update verification |
 | keyring and its platform dependencies | https://github.com/jaraco/keyring | System credential storage where applicable |

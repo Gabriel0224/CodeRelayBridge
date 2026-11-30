@@ -11,6 +11,15 @@ hidden = ['desktop_client.self_check', 'yaml', 'websocket', 'queue'] + (['win32t
 if edition != 'standard':
     hidden += []
 datas, binaries = ([(str(work / 'relay-edition.json'), '.')], [])
+if sys.platform == 'win32':
+    from importlib.util import find_spec
+    winpty_root = Path(find_spec('winpty').origin).parent
+    for companion in ('OpenConsole.exe', 'winpty-agent.exe'):
+        source = winpty_root / companion
+        if not source.is_file():
+            raise RuntimeError('pywinpty runtime companion is missing: ' + companion)
+        binaries.append((str(source), 'winpty'))
+    datas.append((str(repo / 'crb/terminal/LICENSE-OpenConsole'), 'winpty'))
 datas += [(str(repo / ('crb/codex/' + name)), 'crb/codex') for name in ('question_ui.js', 'sidebar_ui.js', 'desktop_rpc.js')]
 excludes = ['PySide6.QtWebEngineCore', 'PySide6.QtWebEngineWidgets', 'PySide6.QtQml']
 if edition == 'standard':
