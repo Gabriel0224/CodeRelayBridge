@@ -1001,6 +1001,10 @@
     "web/vendor/xterm.js": {
       "canonicalSha256": "14903579ff54664cd72f8e8699e6961a6272c21863ec1c3b118cdc8af5d4a972",
       "exportSha256": "14903579ff54664cd72f8e8699e6961a6272c21863ec1c3b118cdc8af5d4a972"
+    },
+    "docs/CODEX_CDP.md": {
+      "canonicalSha256": "d735f938d4f138d4606d1c370741dab616458af036b8b98c015e03d3dbc353ef",
+      "exportSha256": "d735f938d4f138d4606d1c370741dab616458af036b8b98c015e03d3dbc353ef"
     }
   },
   "releaseVersionOverride": "0.6.104"
