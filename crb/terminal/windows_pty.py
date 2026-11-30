@@ -3,6 +3,7 @@ import ctypes
 from ctypes import wintypes as w
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -57,6 +58,11 @@ class WindowsPtyProcess:
         self._input = w.HANDLE()
         self._hpc = w.HANDLE()
         self._pump = None
+        self._waiter_started = False
+        self._prompt_ready = False
+        self._startup_output = b''
+        arguments = {a.lower() for a in self.args[1:]}
+        self._wait_for_prompt = os.path.basename(command).lower() in ('pwsh.exe', 'powershell.exe') and {'-noprofile', '-noexit'} <= arguments
         input_read, output_write, output_read = (w.HANDLE(), w.HANDLE(), w.HANDLE())
         attributes = None
         info = PROCESS_INFORMATION()
@@ -89,13 +95,19 @@ class WindowsPtyProcess:
             input_read, output_write = (w.HANDLE(), w.HANDLE())
             self._waiter = threading.Thread(target=self._observe_exit, args=(self._process,), name='crb-conpty-exit', daemon=True)
             self._waiter.start()
+            self._waiter_started = True
+            if self._wait_for_prompt:
+                with self._condition:
+                    self._condition.wait_for(lambda: self._prompt_ready or self._eof, 20)
+                    if not self._prompt_ready:
+                        raise TimeoutError('PowerShell did not become ready within 20 seconds')
         except BaseException:
             for handle in (input_read, output_write):
                 if handle:
                     self._kernel.CloseHandle(handle)
             input_read, output_write = (w.HANDLE(), w.HANDLE())
             self._shutdown()
-            if self._process:
+            if self._process and (not self._waiter_started):
                 self._kernel.CloseHandle(self._process)
                 self._process = None
             raise
@@ -122,7 +134,14 @@ class WindowsPtyProcess:
         try:
             while self._kernel.ReadFile(handle, block, len(block), ctypes.byref(count), None) and count.value:
                 with self._condition:
-                    self._buffer.extend(block.raw[:count.value])
+                    chunk = block.raw[:count.value]
+                    self._buffer.extend(chunk)
+                    if self._wait_for_prompt and (not self._prompt_ready):
+                        self._startup_output = (self._startup_output + chunk)[-8192:]
+                        plain = re.sub(b'\\x1b\\[[0-?]*[ -/]*[@-~]', b'', self._startup_output)
+                        self._prompt_ready = re.search(b'PS [^\\r\\n]*>', plain) is not None
+                        if self._prompt_ready:
+                            self._startup_output = b''
                     del self._buffer[:-2 * 1024 * 1024]
                     self._condition.notify_all()
         finally:
