@@ -4324,6 +4324,18 @@ function renderItem(item, choiceState = 'past') {
         branch.title = '复制到该轮为止的历史并创建新对话';
         branch.onclick = () => branchFromItem(item, branch);
         actions.append(branch);
+        if (currentHost()?.capabilities?.historicalWorktreeFork) {
+          const worktreeBranch = document.createElement('button');
+          worktreeBranch.type = 'button';
+          worktreeBranch.className = 'message-action';
+          worktreeBranch.textContent = '分支到工作树';
+          worktreeBranch.title = '复制到该轮为止的历史并在新 Git 工作树中创建对话';
+          worktreeBranch.onclick = () => {
+            const host = currentHost(), thread = host?.threads.find(row => row.id === selected?.thread);
+            window.SidebarPanel?.forkFromHistory(host, thread, item.turnId);
+          };
+          actions.append(worktreeBranch);
+        }
       }
       const meta = document.createElement('span');
       meta.className = 'message-meta';

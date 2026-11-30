@@ -118,7 +118,7 @@ class CDPHostAgent(HostAgent):
                             break
                         results[cid] = value
                         size += length
-                    payload = {'host': self.cfg['host_id'], 'label': self.cfg['label'], 'desktopConnected': connected, 'terminal': self.terminal_info, 'catalog': list(self.catalog), 'projects': self.projects, 'models': self.models, 'views': views, 'results': results, 'capabilities': {'actions': actions, 'desktopTransport': 'cdp', 'desktopQueue': True, 'queueResume': True, 'nativeSidebar': True, 'nativeReadCache': True, 'nativeReadCacheScope': self.native_identity_key, 'sideWorkbench': connected, 'foregroundThreadWatch': True, 'nativeLiveOutput': connected, 'editHistory': True, 'newThreadSettings': True, 'softwarePackages': ['codex']}}
+                    payload = {'host': self.cfg['host_id'], 'label': self.cfg['label'], 'desktopConnected': connected, 'terminal': self.terminal_info, 'catalog': list(self.catalog), 'projects': self.projects, 'models': self.models, 'views': views, 'results': results, 'capabilities': {'actions': actions, 'desktopTransport': 'cdp', 'desktopQueue': True, 'queueResume': True, 'nativeSidebar': True, 'nativeReadCache': True, 'nativeReadCacheScope': self.native_identity_key, 'sideWorkbench': connected, 'foregroundThreadWatch': True, 'nativeLiveOutput': connected, 'editHistory': True, 'newThreadSettings': True, 'historicalWorktreeFork': True, 'softwarePackages': ['codex']}}
                 body = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode()
                 headers = {'Authorization': 'Bearer ' + self.cfg['agent_token'], 'Content-Type': 'application/json'}
                 if len(body) >= 64 * 1024:

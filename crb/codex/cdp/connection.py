@@ -11,7 +11,7 @@ from .platforms import default_profile, original_executable, process_fields, sam
 
 class CDP:
 
-    def __init__(self, config):
+    def __init__(self, config, connect_timeout=25):
         self.profile = Path(config.get('cdp_profile') or default_profile()).expanduser().resolve(strict=True)
         self.lock = threading.RLock()
         self.i = 0
@@ -48,7 +48,7 @@ class CDP:
         self.process_identity = owners[0][:2]
         port = owners[0][2]
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with opener.open(f'http://127.0.0.1:{port}/json/list', timeout=5) as response:
+        with opener.open(f'http://127.0.0.1:{port}/json/list', timeout=min(5, connect_timeout)) as response:
             targets = json.load(response)
         pages = [r for r in targets if r.get('type') == 'page' and urlsplit(r.get('url', '')).scheme == 'app' and (urlsplit(r.get('url', '')).netloc == '-') and (urlsplit(r.get('url', '')).path == '/index.html')]
         if len(pages) != 1:
@@ -56,7 +56,7 @@ class CDP:
         endpoint = urlsplit(pages[0]['webSocketDebuggerUrl'])
         if endpoint.scheme != 'ws' or endpoint.hostname != '127.0.0.1' or endpoint.port != port:
             raise ConnectionError('Codex 调试端点与所选配置不一致')
-        self.ws = websocket.create_connection(endpoint.geturl(), timeout=25, suppress_origin=True, http_no_proxy=['127.0.0.1'])
+        self.ws = websocket.create_connection(endpoint.geturl(), timeout=connect_timeout, suppress_origin=True, http_no_proxy=['127.0.0.1'])
 
     def call(self, method, params=None):
         with self.lock:

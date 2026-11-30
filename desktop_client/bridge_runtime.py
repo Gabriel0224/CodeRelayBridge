@@ -20,7 +20,7 @@ from desktop_client import VERSION
 from desktop_client.edition import edition
 from desktop_client.connections import ConnectionStore, atomic_json, client_root
 from desktop_client.backend import redact
-from desktop_client.reconnect import ConnectionRetry, RetryDeferred, EXHAUSTED_EXIT_CODE
+from desktop_client.reconnect import ConnectionRetry, RetryDeferred, EXHAUSTED_EXIT_CODE, TRANSPORT_CHANGED_EXIT_CODE
 from crb.common.catalog_sync import CatalogSync, wire_body
 
 class WorkerLease:
@@ -325,7 +325,7 @@ def cleanup_worker_helpers():
         try:
             args = child.cmdline()
             exe = Path(child.exe())
-            stdio = 'app-server' in args[1:] and '--stdio' in args[1:]
+            stdio = 'app-server' in args[1:] and ('--stdio' in args[1:] or any((a == '--listen=stdio://' or (a == '--listen' and i + 1 < len(args) and (args[i + 1] == 'stdio://')) for i, a in enumerate(args))))
             if stdio or False:
                 child.terminate()
                 try:
@@ -335,6 +335,25 @@ def cleanup_worker_helpers():
                     child.wait(timeout=2)
         except (psutil.Error, OSError):
             pass
+
+def select_codex_transport(config):
+    """Use an available, ownership-checked CDP endpoint without rewriting pairing."""
+    selected = dict(config)
+    mode = config.get('desktop_transport') or 'auto'
+    if mode not in ('auto', 'legacy', 'cdp'):
+        raise ValueError('Codex 连接方式无效，请检查客户端连接设置')
+    if mode != 'auto':
+        return selected
+    from crb.codex.cdp.connection import CDP
+    from websocket import WebSocketException
+    try:
+        connection = CDP(config, connect_timeout=2)
+    except (OSError, ValueError, WebSocketException):
+        selected['desktop_transport'] = 'legacy'
+    else:
+        connection.close()
+        selected['desktop_transport'] = 'cdp'
+    return selected
 
 def run_worker(key):
     from desktop_client.startup_diagnostics import boot_mark, boot_span
@@ -379,6 +398,7 @@ def run_worker(key):
     boot_mark('worker.state-published')
     errors = []
     finished = threading.Event()
+    selected_transport = {'mode': None}
 
     def core_loop():
         try:
@@ -386,7 +406,8 @@ def run_worker(key):
                 core = load_core(key)
             sanitize_child_launches()
             if key == 'codex':
-                cfg = dict(meter_config)
+                cfg = select_codex_transport(meter_config)
+                selected_transport['mode'] = cfg.get('desktop_transport')
                 bundled = Path(sys._MEIPASS) / 'relay_bridge_bundle'
                 if sys.platform == 'darwin':
                     mac_runtime = importlib.import_module('relay_bridge_bundle.mac_native_runtime')
@@ -434,9 +455,16 @@ def run_worker(key):
     worker.start()
     stopping = False
     exhausted = False
+    transport_changed = False
+    next_transport_check = 0.0
     try:
         while not finished.wait(1):
             meter.publish()
+            if key == 'codex' and (meter_config.get('desktop_transport') or 'auto') == 'auto' and (selected_transport['mode'] == 'legacy') and meter.agent and (not getattr(meter.agent.ipc, 'connected', False)) and (not meter.agent.inflight) and (time.monotonic() >= next_transport_check):
+                next_transport_check = time.monotonic() + 5
+                if select_codex_transport(meter_config).get('desktop_transport') == 'cdp':
+                    transport_changed = stopping = True
+                    break
             if meter.retry.exhausted:
                 stopping = exhausted = True
                 break
@@ -457,8 +485,10 @@ def run_worker(key):
             stop_core(meter.agent, key)
             worker.join(3)
         with meter.lock:
-            meter.state.update(phase='disconnected' if exhausted else 'stopped' if stopping else 'error', desktop_connected=False)
+            meter.state.update(phase='reconnecting' if transport_changed else 'disconnected' if exhausted else 'stopped' if stopping else 'error', desktop_connected=False)
         meter.publish()
+        if transport_changed:
+            return TRANSPORT_CHANGED_EXIT_CODE
         if exhausted:
             return EXHAUSTED_EXIT_CODE
         return 0 if stopping else 1
@@ -479,7 +509,7 @@ def package_probe():
         result['cores']['deepseek_rc2'] = modern.__file__
     dependencies = ['yaml', 'websocket', 'sqlite3', 'psutil']
     if sys.platform == 'win32':
-        dependencies += ['pythoncom', 'win32com.client']
+        dependencies += ['pythoncom', 'win32com.client', 'winpty']
     for name in dependencies:
         module = importlib.import_module(name)
         result['dependencies'][name] = getattr(module, '__file__', 'built-in')

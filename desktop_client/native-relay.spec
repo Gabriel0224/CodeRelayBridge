@@ -19,7 +19,9 @@ if role == 'server':
     excludes += []
 if role == 'client':
     hidden += ['crb.codex.cdp.host']
-    datas += [(str(repo / 'crb/codex/cdp' / name), 'crb/codex/cdp') for name in ('scope.js', 'find_loader.js', 'navigate_probe.js', 'native_nav_probe.js', 'queue_snapshot.js', 'LICENSE-acodex')]
+    if sys.platform == 'win32':
+        hidden += ['crb.terminal.windows_pty', 'winpty']
+    datas += [(str(repo / 'crb/codex/cdp' / name), 'crb/codex/cdp') for name in ('scope.js', 'find_loader.js', 'navigate_probe.js', 'native_nav_probe.js', 'queue_snapshot.js', 'native_worktree.js', 'LICENSE-acodex')]
     if sys.platform.startswith('linux'):
         from PyInstaller.utils.hooks import collect_submodules
         hidden += collect_submodules('Xlib')

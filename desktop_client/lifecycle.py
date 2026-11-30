@@ -11,7 +11,7 @@ import psutil
 from desktop_client.backend import ClientError, bridge_specs, normalized_path, process_rows, matching_processes
 from desktop_client.connections import ConnectionStore, atomic_json
 from desktop_client.backend import native_app_identity
-from desktop_client.reconnect import ATTEMPT_LIMIT, RETRY_INTERVAL, EXHAUSTED_EXIT_CODE
+from desktop_client.reconnect import ATTEMPT_LIMIT, RETRY_INTERVAL, EXHAUSTED_EXIT_CODE, TRANSPORT_CHANGED_EXIT_CODE
 OWNER_ENV = 'RELAY_CLIENT_OWNER'
 
 def process_identity_alive(pid, created, executable):
@@ -245,6 +245,12 @@ class ClientSession:
                             self.crash_attempts[key] = 0
                     except (OSError, ValueError, AttributeError):
                         pass
+                    continue
+                if child and child.poll() == TRANSPORT_CHANGED_EXIT_CODE:
+                    self.retry_at.pop(key, None)
+                    self.crash_attempts[key] = 0
+                    self.start(self.specs[key], remember=False)
+                    self.crash_attempts[key] = 0
                     continue
                 if child and child.poll() == EXHAUSTED_EXIT_CODE and (not entry.get('retry_exhausted')):
                     entry = dict(entry, retry_exhausted=True, app_identity=self.app_identities.get(key, []))

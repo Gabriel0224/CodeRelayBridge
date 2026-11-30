@@ -122,23 +122,29 @@ class NativeAPI:
         cwd = state.get('cwd')
         if not cwd or not Path(cwd).is_absolute():
             raise ValueError('分支源工作目录无效')
+        if last_turn and last_turn not in {t['id'] for t in self.bridge.history(tid)}:
+            raise ValueError('分支起点已变化')
         args = {'sourceConversationId': tid, 'sourceWorkspaceRoot': cwd}
         if environment == 'same-directory':
             args = {'sourceConversationId': tid, 'cwd': cwd, 'workspaceRoots': [cwd]}
             if last_turn:
-                if last_turn not in {t['id'] for t in self.bridge.history(tid)}:
-                    raise ValueError('分支起点已变化')
-                args['lastTurnId'] = last_turn
+                args['targetTurnId'] = last_turn
             if self.c.state.get('fixtureProvider'):
                 args['config'] = {'model_provider': self.c.state['fixtureProvider']}
             result = self.c.eval('__crbRequire("IhcX").y(__crbAccessScope,"local",' + json.dumps(args) + ')')
             if not result or not result.get('conversationId'):
                 raise RuntimeError('原 App 未确认分支，请刷新核对')
             return {'threadId': result['conversationId'], 'sourceThreadId': tid, 'pending': False, 'synchronization': result.get('synchronization')}
+        self.c.eval('__crbRequire("iQgv").V("git").request({method:"invalidate-stable-metadata",params:{cwd:' + json.dumps(cwd) + ',hostConfig:__crbAccessScope.get(__crbRequire("ndjw").fm,"local"),operationSource:"fork_conversation_actions"}})')
         if last_turn:
-            raise ValueError('工作区分支暂只接受最新位置')
-        args['localEnvironmentSelectionsByWorkspace'] = {}
-        result = self.c.eval('__crbRequire("YfKQ").TD(__crbAccessScope,' + json.dumps(args) + ')')
+            capture_function(self.c, '__crbRequire("YfKQ").TD', 'O', '__crbForkCollaborationMode')
+            script = (Path(__file__).parent / 'native_worktree.js').read_text()
+            for placeholder, value in [('SOURCE_THREAD_ID', tid), ('SOURCE_WORKSPACE_ROOT', cwd), ('TARGET_TURN_ID', last_turn)]:
+                script = script.replace(placeholder, json.dumps(value))
+            result = self.c.eval(script)
+        else:
+            args['localEnvironmentSelectionsByWorkspace'] = {}
+            result = self.c.eval('__crbRequire("YfKQ").TD(__crbAccessScope,' + json.dumps(args) + ')')
         if not result or not result.get('clientThreadId'):
             raise RuntimeError('原 App 未创建工作区；请检查 Git 仓库状态')
         navigation = self.c.eval((Path(__file__).parent / 'native_nav_probe.js').read_text())

@@ -1,6 +1,7 @@
 """Five connection attempts per outage, separated by five seconds locally."""
 import threading
 import time
+TRANSPORT_CHANGED_EXIT_CODE = 76
 ATTEMPT_LIMIT = 5
 RETRY_INTERVAL = 5
 EXHAUSTED_EXIT_CODE = 75

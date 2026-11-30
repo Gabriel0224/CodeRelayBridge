@@ -184,12 +184,12 @@
     pendingForks.delete(`${target.host}/${target.thread}`); saveForks();
     report('✓ 已创建分支对话');
   }
-  async function fork(host, thread, environment) {
+  async function fork(host, thread, environment, lastTurnId) {
     if (changing || busy || pendingForks.has(`${host.id}/${thread.id}`)) return;
     const commandId = uuid(), target = {host: host.id, thread: thread.id}, workspace = isWorkspaceThread(host.id, thread.id);
     pendingForks.set(`${host.id}/${thread.id}`, {...target, commandId, workspace}); saveForks();
     changing = true; closeThreadContextMenu(); report('正在由原 App 创建分支…');
-    try { const result = await issueCommand('fork_thread', {...target, commandId, payload: {environment}}); await finishFork(target, result, commandId, workspace); }
+    try { const result = await issueCommand('fork_thread', {...target, commandId, payload: {environment, ...(lastTurnId ? {lastTurnId} : {})}}); await finishFork(target, result, commandId, workspace); }
     catch (error) { if (error.commandRejected) { pendingForks.delete(`${host.id}/${thread.id}`); saveForks(); } report(error.message); } finally { changing = false; }
   }
   function threadMenu(host, thread) {
@@ -357,6 +357,10 @@
       if (!workspaceMode) load(host); if (settings.open && settingsHost !== host?.id) settings.close(); },
     revision: host => state(host)?.revision || '', render,
     threadMenu, projectMenu,
+    forkFromHistory(host, thread, turnId) {
+      if (!host?.capabilities?.historicalWorktreeFork || !thread || typeof turnId !== 'string' || !turnId) return;
+      return fork(host, thread, 'worktree', turnId);
+    },
     pinned: (host, id) => supported(host) && state(host) ? itemSection(host, 'thread', id)?.id === 'pinned' : undefined,
     emoji: (host, id) => state(host)?.threadEmojis?.[id] || '',
     moveProject(host, source, target, after) {

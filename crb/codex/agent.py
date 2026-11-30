@@ -96,13 +96,8 @@ class TerminalSession:
             if not binary:
                 raise RuntimeError('目标 Windows 没有找到 PowerShell')
             self.shell = 'PowerShell'
-            creationflags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-            self.process = subprocess.Popen([binary, '-NoLogo', '-NoProfile', '-NoExit', '-Command', '-'], cwd=self.cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0, creationflags=creationflags)
-            self.input_stream = self.process.stdin
-            self.output_stream = self.process.stdout
-            prelude = '[Console]::InputEncoding=[Text.UTF8Encoding]::new($false);[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);$OutputEncoding=[Console]::OutputEncoding\r\n'
-            self.input_stream.write(prelude.encode('utf-8'))
-            self.input_stream.flush()
+            from crb.terminal.windows_pty import WindowsPtyProcess
+            self.process = WindowsPtyProcess([binary, '-NoLogo', '-NoProfile', '-NoExit'], self.rows, self.cols, cwd=self.cwd, env=env)
         else:
             shell = os.environ.get('SHELL', '')
             if not shell or not Path(shell).is_file():
@@ -121,8 +116,8 @@ class TerminalSession:
         try:
             while True:
                 try:
-                    chunk = self.output_stream.read(65536) if os.name == 'nt' else os.read(self.master_fd, 65536)
-                except OSError:
+                    chunk = self.process.read() if os.name == 'nt' else os.read(self.master_fd, 65536)
+                except (OSError, EOFError):
                     break
                 if not chunk:
                     break
@@ -151,9 +146,7 @@ class TerminalSession:
                 raise RuntimeError('终端会话已经结束')
             self.last_used = time.monotonic()
         if os.name == 'nt':
-            self.input_stream.write(data)
-            self.input_stream.flush()
-            return len(data)
+            return self.process.write(data)
         written = 0
         while written < len(data):
             written += os.write(self.master_fd, data[written:])
@@ -162,7 +155,9 @@ class TerminalSession:
     def resize(self, cols, rows):
         self.cols, self.rows = (cols, rows)
         self.last_used = time.monotonic()
-        if os.name != 'nt' and self.master_fd is not None:
+        if os.name == 'nt':
+            self.process.resize(rows, cols)
+        elif self.master_fd is not None:
             fcntl.ioctl(self.master_fd, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
 
     def read(self, offset):

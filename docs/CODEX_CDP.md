@@ -9,7 +9,7 @@
 1. 给原 Codex 的独立启动入口追加 `--remote-debugging-address=127.0.0.1 --remote-debugging-port=0`。只运行原程序，不添加 CRB 启动包装。
 2. 如果现有窗口没有这些参数，等任务空闲后正常退出，再用该入口打开一次。给已运行窗口追加参数不会补开接口。
 3. 完成原 App 登录。停在登录页时，调试接口可连通，但对话不可正常使用。
-4. 本轮显式 CDP 配置：退出 CRB 客户端，在已有的 `connections/codex.json` 对象里增加 `"desktop_transport": "cdp"`，保留其他全部字段，再打开客户端。不要用空白文件覆盖已有配对。
+4. 客户端默认自动检测并连接属于当前用户的本机 CDP 接口。CRB 先启动、Codex 后启动时，也会在接口就绪后切换，无需重启 Codex。已有显式 `"desktop_transport": "cdp"` 或 `"legacy"` 设置继续生效。不要用空白文件覆盖已有配对。
 
 连接文件位于：
 
@@ -28,6 +28,6 @@ Verified builds are 26.1120.41243, 26.1120.50957, and Windows 26.1120.6357.0. Ot
 1. Add `--remote-debugging-address=127.0.0.1 --remote-debugging-port=0` to your independent launcher for the original executable.
 2. If the running window lacks these arguments, wait until it is idle, quit normally, and reopen it once through that launcher. Starting another instance cannot retroactively enable its debugger.
 3. Sign in normally. A reachable debugger does not make chats available while the App is on its sign-in page.
-4. For this explicit CDP configuration, quit CRB Client, add `"desktop_transport": "cdp"` to the existing `connections/codex.json` object, retain every other field, and reopen Client. Do not replace an existing paired configuration with an empty file.
+4. Client automatically discovers an existing local CDP endpoint owned by the current user. If Codex starts after CRB, Client switches when the endpoint becomes ready without restarting Codex. Explicit `"desktop_transport": "cdp"` or `"legacy"` settings remain respected. Do not replace an existing paired configuration with an empty file.
 
 Configuration locations are listed above. Use the operating system's normal shortcut or launch command. Codex continues running independently when CRB is closed. Never expose or forward its debug port to the Internet. Browsers and other computers connect to CRB Server; Client connects only to the local loopback interface. Connection files contain credentials and must not be included in repositories or issue reports.
