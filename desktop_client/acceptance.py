@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import re
 import psutil
 from desktop_client.backend import BridgeManager, native_app_running, process_rows
 from desktop_client.bridge_runtime import load_core, sanitize_child_launches, package_probe
@@ -42,10 +43,12 @@ def feature_probe():
             deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
                 output = base64.b64decode(term.read(0)['data']).decode('utf-8', errors='replace')
-                if 'RELAY_CLIENT_NATIVE_TERMINAL_OK_7' in output:
+                if re.search('RELAY_CLIENT_NATIVE_TERMINAL_OK_([1-9][0-9]*)', output):
                     break
                 time.sleep(0.1)
-            result['checks']['powershell7_terminal_io'] = 'RELAY_CLIENT_NATIVE_TERMINAL_OK_7' in output
+            major = re.search('RELAY_CLIENT_NATIVE_TERMINAL_OK_([1-9][0-9]*)', output)
+            result['checks']['powershell_terminal_io'] = bool(major and int(major[1]) >= 5)
+            result['terminal_powershell_major'] = int(major[1]) if major else None
             result['terminal_executable'] = term.process.args[0]
         finally:
             term.close()

@@ -83,6 +83,7 @@ class WindowsPtyProcess:
             self._check(self._kernel.UpdateProcThreadAttribute(attributes, 0, 131094, self._hpc, ctypes.sizeof(w.HANDLE), None, None))
             startup = STARTUPINFOEX()
             startup.StartupInfo.cb = ctypes.sizeof(startup)
+            startup.StartupInfo.dwFlags = 256
             startup.lpAttributeList = attributes
             cmdline = ctypes.create_unicode_buffer(subprocess.list2cmdline([command, *self.args[1:]]))
             envblock = ctypes.create_unicode_buffer('\x00'.join((k + '=' + v for k, v in sorted(environment.items(), key=lambda pair: pair[0].upper()))) + '\x00\x00')

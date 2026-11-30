@@ -387,8 +387,8 @@
       "exportSha256": "012ffcf6c3299a95546ca5fba618cef59bf25a8d3ea4020d1a5c20b4f22f76a2"
     },
     "crb/terminal/windows_pty.py": {
-      "canonicalSha256": "5d0019bc2727bc718110128da3f94d7cc0fd1bc263c7e9ba199b83d80b919ec6",
-      "exportSha256": "f4165a8b07a23e8c71e6f1ac409fed4fb4b617d4ea2352478cd1fdf8b0d028cc"
+      "canonicalSha256": "b87b179e55b46c796a5817a3790d49955bad7a425e80c62a8204f8074129a320",
+      "exportSha256": "5320612f0d8d1dfec4bcfece75afdfa03018fdefd41d650e3fcf52c8095d005c"
     },
     "crb/updates/__init__.py": {
       "canonicalSha256": "012ffcf6c3299a95546ca5fba618cef59bf25a8d3ea4020d1a5c20b4f22f76a2",
@@ -415,12 +415,12 @@
       "exportSha256": "b3e2d8c42763030deccb2df00f18ca252bec9792098fefcaa4c34300af299a33"
     },
     "desktop_client/__init__.py": {
-      "canonicalSha256": "2893a4a8a50e60d4aac381cf50bcc0abc3c172c1ca52b31e455e2226994e1bb0",
-      "exportSha256": "f7ae12f9ec5ed6c2d23dbbf10b2730fcec3d7b5814af3825b54eef365e8335ae"
+      "canonicalSha256": "84bb37eac18d0b0509af70a84d9b3b90bb1135c6a2d7453404d42d017927230e",
+      "exportSha256": "ffd194cd372df040eb8545d600021ffafd8429f2b5f5177f28cbb3c3d32f093f"
     },
     "desktop_client/acceptance.py": {
-      "canonicalSha256": "012929ce046722d5e73b9aa30a3cb0d509e345cb6926867cec0d965b89f16f31",
-      "exportSha256": "9a0978ee5e8cd6c2077057609026d7469bfdaa2c14a7c3a41c3f63d96c057386"
+      "canonicalSha256": "a8dfa100dc35a0bf7c0a45a2549008b048b270b94b821838c0bffc95d9160318",
+      "exportSha256": "2c3e71b6609ec47f82de662205484989bef5c9e81b32c18c2d8651f7da44c1f9"
     },
     "desktop_client/app.py": {
       "canonicalSha256": "e5bb1b91c95c8e76c1a420028747c589449128ec25febf809f7eaa3e7b6d9196",
@@ -511,8 +511,8 @@
       "exportSha256": "696bf278a6d876dac80bfc69446aa137dff8dbba188fa02822a2a307df90a16e"
     },
     "desktop_client/native_checks.py": {
-      "canonicalSha256": "c8ba2624a46af7c3677783f27624cec9d97d805998882fe03df3cdb32162783a",
-      "exportSha256": "33875c901e20d679babb77d1fa3985416f3121ea998e7e24a2ed4b2e4a0f14eb"
+      "canonicalSha256": "8853ab2d1b3993cc4203d402369007d015cb7815d24fee421ae048c1931e42a2",
+      "exportSha256": "46b4c19f20c048a1af3ce88ddb4512f1da35ac1c41fd791be0a9cd4a3399c936"
     },
     "desktop_client/native_icons.py": {
       "canonicalSha256": "0b2b8b845403c2f1967f86d50fba5d22039d382fd67010d8b60866c2d67da188",
@@ -1015,5 +1015,5 @@
       "exportSha256": "14903579ff54664cd72f8e8699e6961a6272c21863ec1c3b118cdc8af5d4a972"
     }
   },
-  "releaseVersionOverride": "0.6.109"
+  "releaseVersionOverride": "0.6.110"
 }

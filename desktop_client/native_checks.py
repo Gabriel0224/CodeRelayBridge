@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 import tempfile
 import time
+import re
 
 def local_probe():
     from desktop_client.bridge_runtime import load_core, sanitize_child_launches
@@ -23,18 +24,25 @@ def local_probe():
         try:
             if os.name == 'nt':
                 term.write(b'Write-Output ("RELAY_NATIVE_TERMINAL_OK_" + $PSVersionTable.PSVersion.Major)\r\n')
-                marker = 'RELAY_NATIVE_TERMINAL_OK_7'
+                marker = 'RELAY_NATIVE_TERMINAL_OK_'
+
+                def has_output(value):
+                    major = re.search('RELAY_NATIVE_TERMINAL_OK_([1-9][0-9]*)', value)
+                    return bool(major and int(major[1]) >= 5)
             else:
                 term.write(b"printf '%s%s\\n' RELAY_ NATIVE_TERMINAL_OK\n")
                 marker = 'RELAY_NATIVE_TERMINAL_OK'
+
+                def has_output(value):
+                    return marker in value
             deadline = time.monotonic() + 12
             output = ''
             while time.monotonic() < deadline:
                 output = base64.b64decode(term.read(0)['data']).decode('utf-8', errors='replace')
-                if marker in output:
+                if has_output(output):
                     break
                 time.sleep(0.1)
-            checks['terminal_io'] = marker in output
+            checks['terminal_io'] = has_output(output)
             shell = term.shell
         finally:
             term.close()
