@@ -27,7 +27,7 @@ New in 0.6.74: install and manage a shared ONLYOFFICE Docs component from the se
 
 New in 0.6.74: [local web previews](docs/LOCAL_WEB_PREVIEW.md) forward a target client’s localhost dashboards, live logs and charts.
 
-Newer Codex builds use the local CDP interface. Start the original App with loopback-only debugging arguments and enable that transport in Client; see [Codex connection setup](docs/CODEX_CDP.md). The complete feature checklist is still being verified.
+From 0.6.112, starting Codex through Client or the panel’s Start App action automatically includes the local connection arguments. If Codex is already running from another entry without the connection interface, quit it when idle and start it through CRB. See [Codex connection setup](docs/CODEX_CDP.md). The complete feature checklist is still being verified.
 
 ## Downloads and requirements
 
@@ -37,9 +37,9 @@ Platforms are released independently; only changed platforms are uploaded. The t
 
 | Platform | Client | Server |
 | --- | --- | --- |
-| Windows x64 | [v0.6.110 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.110/RelayClient-0.6.110-Standard-Windows-x64-Setup.exe) | [v0.6.110 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.110/RelayServer-0.6.110-Standard-Windows-x64-Setup.exe) |
-| Linux x64 (Ubuntu / Mint) | [v0.6.107 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.107/RelayClient-0.6.107-Standard-Linux-x64.deb) | [v0.6.107 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.107/RelayServer-0.6.107-Standard-Linux-x64.deb) |
-| macOS 27+ Apple Silicon | [v0.6.107 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.107/RelayClient-0.6.107-Standard-macOS27-arm64.dmg) | [v0.6.107 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.107/RelayServer-0.6.107-Standard-macOS27-arm64.dmg) |
+| Windows x64 | [v0.6.112 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.112/RelayClient-0.6.112-Standard-Windows-x64-Setup.exe) | [v0.6.110 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.110/RelayServer-0.6.110-Standard-Windows-x64-Setup.exe) |
+| Linux x64 (Ubuntu / Mint) | [v0.6.112 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.112/RelayClient-0.6.112-Standard-Linux-x64.deb) | [v0.6.107 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.107/RelayServer-0.6.107-Standard-Linux-x64.deb) |
+| macOS 27+ Apple Silicon | [v0.6.112 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.112/RelayClient-0.6.112-Standard-macOS27-arm64.dmg) | [v0.6.107 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.107/RelayServer-0.6.107-Standard-macOS27-arm64.dmg) |
 
 The client and server are separate applications. Complete packages include Python, Qt, and runtime dependencies; Linux may also require system graphical libraries. Install and sign in to the original Codex or DeepSeek Harness desktop app separately.
 

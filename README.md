@@ -27,7 +27,7 @@
 
 0.6.74 新增：[本地网页预览](docs/LOCAL_WEB_PREVIEW.md)，可通过目标客户端查看 localhost 面板、实时日志和图表。
 
-新版 Codex 使用本机 CDP 接口；原 App 需以仅绑定回环地址的调试参数启动，并在客户端启用该连接方式。详见 [Codex 连接配置](docs/CODEX_CDP.md)。完整功能逐项验收仍在继续。
+0.6.112 起，从 CRB 客户端或面板“启动 App”打开 Codex 时会自动带上本机连接参数。已从其他入口运行且未打开连接接口的 Codex，请在任务空闲时正常退出，再从 CRB 启动。详见 [Codex 连接配置](docs/CODEX_CDP.md)。完整功能逐项验收仍在继续。
 
 ## 下载与要求
 
@@ -37,9 +37,9 @@
 
 | 平台 | 客户端 | 服务端 |
 | --- | --- | --- |
-| Windows x64 | [v0.6.110 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.110/RelayClient-0.6.110-Standard-Windows-x64-Setup.exe) | [v0.6.110 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.110/RelayServer-0.6.110-Standard-Windows-x64-Setup.exe) |
-| Linux x64（Ubuntu / Mint） | [v0.6.107 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.107/RelayClient-0.6.107-Standard-Linux-x64.deb) | [v0.6.107 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.107/RelayServer-0.6.107-Standard-Linux-x64.deb) |
-| macOS 27+ Apple Silicon | [v0.6.107 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.107/RelayClient-0.6.107-Standard-macOS27-arm64.dmg) | [v0.6.107 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.107/RelayServer-0.6.107-Standard-macOS27-arm64.dmg) |
+| Windows x64 | [v0.6.112 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.112/RelayClient-0.6.112-Standard-Windows-x64-Setup.exe) | [v0.6.110 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.110/RelayServer-0.6.110-Standard-Windows-x64-Setup.exe) |
+| Linux x64（Ubuntu / Mint） | [v0.6.112 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.112/RelayClient-0.6.112-Standard-Linux-x64.deb) | [v0.6.107 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.107/RelayServer-0.6.107-Standard-Linux-x64.deb) |
+| macOS 27+ Apple Silicon | [v0.6.112 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.112/RelayClient-0.6.112-Standard-macOS27-arm64.dmg) | [v0.6.107 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.107/RelayServer-0.6.107-Standard-macOS27-arm64.dmg) |
 
 客户端和服务端是独立程序。完整安装包包含 Python、Qt 和运行依赖；Linux 可能还需要系统图形库。原 Codex／DeepSeek Harness 桌面应用需另外安装并登录。
 
