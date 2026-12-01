@@ -43,9 +43,9 @@ class RemoteClientControl:
         if local_access:
             local_access.decorate_payload(data)
         capabilities = data.setdefault('capabilities', {})
-        capabilities['clientControl'] = {'protocol': 1, 'restartClient': True, 'ownerPID': self.owner['pid'], 'ownerCreated': self.owner['created'], 'workerPID': os.getpid(), 'version': VERSION}
+        capabilities['clientControl'] = {'protocol': 1, 'restartClient': True, 'launchApp': True, 'startBridge': True, 'controlOnly': data.get('desktopConnected') is False, 'ownerPID': self.owner['pid'], 'ownerCreated': self.owner['created'], 'workerPID': os.getpid(), 'version': VERSION}
         if isinstance(capabilities.get('actions'), list):
-            capabilities['actions'] = sorted(set(capabilities['actions']) | {'restart_client'})
+            capabilities['actions'] = sorted(set(capabilities['actions']) | {'restart_client', 'start_app', 'start_bridge'})
         with self.lock:
             cid = self.pending
         result = data.get('results', {}).get(cid)

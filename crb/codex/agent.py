@@ -39,6 +39,7 @@ from crb.codex.ipc import AppToolsUnavailable, DesktopAppTools, MacNativeAppTool
 import crb.updates.native_updates as software_updates
 from crb.codex.read_progress import ReadProgress
 from crb.platform.process_launch import hidden_launch_options
+from crb.codex.launch_args import CODEX_CONNECTION_ARGS, codex_launch_args
 from crb.codex.native_features import NativeFeatures, public_metadata
 from crb.codex.question_ui import CodexQuestionUI
 from crb.codex.queue_protocol import NativeQueueProtocol
@@ -2841,7 +2842,7 @@ class HostAgent:
         """Restart the local GUI in a detached user unit after optional provider changes auth."""
         old = self.linux_codex_main_processes()
         old_pids = {pid for pid, _ in old}
-        launch_args = old[0][1] if old else []
+        launch_args = codex_launch_args(old[0][1] if old else [], retain_port=True)
         config_path = Path(self.cfg['state_dir']) / 'app-launch.json'
         try:
             app_config = json.loads(config_path.read_text(encoding='utf-8'))
@@ -2926,14 +2927,17 @@ class HostAgent:
         if not launch:
             return {'clientRestarted': False, 'restartWarning': 'optional provider 已关闭切号后自动启动；旧 Codex 已退出'}
         try:
-            os.startfile('codex://')
-        except (OSError, AttributeError):
+            from desktop_client.backend import ClientError
+            from desktop_client.native_apps import LaunchTarget, dispatch, find_target
             try:
-                if not app_path:
-                    raise OSError('optional provider has no configured Codex path')
-                os.startfile(app_path)
-            except (OSError, AttributeError):
-                return {'clientRestarted': False, 'restartWarning': f'{status}，旧 Codex 已退出，但新客户端未能启动'}
+                target = find_target('codex', platform='win32')
+            except ClientError:
+                if not app_path or not Path(app_path).is_file():
+                    raise
+                target = LaunchTarget('executable', app_path, CODEX_CONNECTION_ARGS)
+            dispatch(target)
+        except (OSError, RuntimeError):
+            return {'clientRestarted': False, 'restartWarning': f'{status}，旧 Codex 已退出，但新客户端未能启动'}
         probe_script = '\n$configured = \'%s\'\n$deadline = (Get-Date).AddSeconds(20)\ndo {\n  $running = @(Get-CimInstance Win32_Process -Filter "Name = \'ChatGPT.exe\'" |\n    Where-Object { $_.ExecutablePath -and\n      ($_.ExecutablePath -like \'*\\OpenAI.Codex_*\' -or\n       ($configured -and $_.ExecutablePath -eq $configured)) })\n  if ($running.Count -gt 0) { exit 0 }\n  Start-Sleep -Milliseconds 500\n} while ((Get-Date) -lt $deadline)\nexit 3\n' % escaped_path
         try:
             started = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', probe_script], stdin=subprocess.DEVNULL, capture_output=True, timeout=25, check=False, **hidden_launch_options())
@@ -3029,7 +3033,7 @@ class HostAgent:
         opened = None
         for attempt in range(3):
             try:
-                opened = subprocess.run(['/usr/bin/open', '-a', str(bundle)], stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=False)
+                opened = subprocess.run(['/usr/bin/open', '-a', str(bundle), '--args', *CODEX_CONNECTION_ARGS], stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=False)
             except (OSError, subprocess.SubprocessError):
                 opened = None
             if opened is not None and opened.returncode == 0:

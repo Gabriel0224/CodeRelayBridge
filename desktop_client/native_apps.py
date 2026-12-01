@@ -8,21 +8,70 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import plistlib
+import shlex
 import shutil
 import signal
 import subprocess
 import sys
 import threading
+import tempfile
 import time
 import psutil
 from desktop_client.backend import ClientError, native_app_running, process_rows
 from desktop_client.launch_environment import external_app_environment
+from crb.codex.launch_args import CODEX_CONNECTION_ARGS
 TITLES = {'codex': 'Codex', 'deepseek': 'DeepSeek'}
 
 @dataclass(frozen=True)
 class LaunchTarget:
     method: str
     value: str
+    args: tuple[str, ...] = ()
+
+def codex_target(method, value, key):
+    return LaunchTarget(method, str(value), CODEX_CONNECTION_ARGS if key == 'codex' else ())
+
+def desktop_entry_with_arguments(text, arguments):
+    """Prepare a one-shot native launcher while preserving the user's entry."""
+    lines = text.splitlines(keepends=True)
+    section = None
+    found = False
+    for index, line in enumerate(lines):
+        if line.strip().startswith('['):
+            section = line.strip()
+        if section != '[Desktop Entry]':
+            continue
+        if line.startswith('DBusActivatable='):
+            lines[index] = 'DBusActivatable=false\n'
+        if not line.startswith('Exec='):
+            continue
+        tokens = shlex.split(line[5:].strip(), posix=True)
+        if not tokens:
+            raise ClientError('桌面启动项没有可执行程序，未启动。')
+        cleaned = []
+        skip = False
+        for token in tokens:
+            if skip:
+                skip = False
+                continue
+            if token in ('--remote-debugging-address', '--remote-debugging-port'):
+                skip = True
+                continue
+            if token.startswith(('--remote-debugging-address=', '--remote-debugging-port=')):
+                continue
+            cleaned.append(token)
+        position = cleaned.index('--') if '--' in cleaned else len(cleaned)
+        cleaned[position:position] = arguments
+
+        def quote(value):
+            if value in ('%u', '%U', '%f', '%F', '%i', '%c', '%k'):
+                return value
+            return '"' + ''.join(('\\' + c if c in '\\"$`' else c for c in value)) + '"'
+        lines[index] = 'Exec=' + ' '.join((quote(t) for t in cleaned)) + '\n'
+        found = True
+    if not found:
+        raise ClientError('桌面启动项缺少 Exec，未启动。')
+    return ''.join(lines)
 
 def windows_codex_id():
     """Use the current user's registered MSIX App identity, not a versioned EXE."""
@@ -50,14 +99,14 @@ def find_target(key, platform=None, home=None, local=None):
         if key == 'codex':
             app_id = windows_codex_id()
             if app_id:
-                return LaunchTarget('windows-app', app_id)
+                return codex_target('windows-app', app_id, key)
             candidates = [local / 'Programs/Codex/Codex.exe', local / 'Programs/Codex/ChatGPT.exe']
         else:
             candidates = [local / 'Programs/DeepSeek Harness/DeepSeek Harness.exe']
             candidates += [Path(os.environ[var]) / 'DeepSeek Harness/DeepSeek Harness.exe' for var in ('PROGRAMFILES', 'PROGRAMFILES(X86)') if os.environ.get(var)]
         for path in candidates:
             if path.is_file():
-                return LaunchTarget('executable', str(path))
+                return codex_target('executable', path, key)
     elif platform == 'darwin':
         names = ('Codex.app', 'ChatGPT.app') if key == 'codex' else ('DeepSeek Harness.app',)
         for root in (Path('/Applications'), home / 'Applications'):
@@ -72,7 +121,7 @@ def find_target(key, platform=None, home=None, local=None):
                         continue
                     if info.get('CFBundleIdentifier') != 'com.openai.codex':
                         continue
-                return LaunchTarget('mac-app', str(bundle))
+                return codex_target('mac-app', bundle, key)
     else:
         names = ('codex.desktop', 'chatgpt.desktop') if key == 'codex' else ('dsh-desktop.desktop', 'deepseek-harness.desktop')
         roots = [Path(os.environ.get('XDG_DATA_HOME', home / '.local/share')) / 'applications']
@@ -90,7 +139,7 @@ def find_target(key, platform=None, home=None, local=None):
                     if 'x-scheme-handler/codex' not in text:
                         continue
                 if shutil.which('gio'):
-                    return LaunchTarget('linux-desktop', str(entry))
+                    return codex_target('linux-desktop', entry, key)
         candidates = [home / '.local/bin/dsh-desktop', home / '.local/share/deepseek-harness/dsh-desktop-launcher'] if key == 'deepseek' else []
         for path in candidates:
             if path.is_file() and os.access(path, os.X_OK):
@@ -100,16 +149,38 @@ def find_target(key, platform=None, home=None, local=None):
 def dispatch(target):
     """Use the OS desktop launcher with no shell, console, or bridge ownership."""
     if target.method == 'windows-app':
-        os.startfile('shell:AppsFolder\\' + target.value)
+        if target.args:
+            from desktop_client.windows_app_activation import activate_packaged_app
+            activate_packaged_app(target.value, target.args)
+        else:
+            os.startfile('shell:AppsFolder\\' + target.value)
     elif target.method in {'mac-app', 'linux-desktop'}:
         args = ['/usr/bin/open', '-a', target.value] if target.method == 'mac-app' else [shutil.which('gio') or 'gio', 'launch', target.value]
+        if target.method == 'mac-app' and target.args:
+            args += ['--args', *target.args]
         options = {'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL} if target.method == 'linux-desktop' else {'capture_output': True}
-        result = subprocess.run(args, stdin=subprocess.DEVNULL, text=True, timeout=12, start_new_session=True, env=external_app_environment(), **options)
+
+        def run(command):
+            return subprocess.run(command, stdin=subprocess.DEVNULL, text=True, timeout=12, start_new_session=True, env=external_app_environment(), **options)
+        if target.method == 'linux-desktop' and target.args:
+            entry = Path(target.value)
+            prepared = desktop_entry_with_arguments(entry.read_text(encoding='utf-8'), target.args)
+            with tempfile.TemporaryDirectory(prefix='crb-codex-launch-') as temporary:
+                path = Path(temporary) / entry.name
+                path.write_text(prepared, encoding='utf-8')
+                path.chmod(384)
+                result = run([args[0], 'launch', str(path)])
+        else:
+            result = run(args)
         if result.returncode:
             raise ClientError('系统未能启动桌面 App：' + ((result.stderr or '').strip() or str(result.returncode)))
     elif target.method == 'executable':
+        if sys.platform == 'win32' and target.args:
+            from desktop_client.independent_launch import launch_independent
+            launch_independent([target.value, *target.args], env=external_app_environment())
+            return
         options = {'creationflags': subprocess.CREATE_NO_WINDOW} if sys.platform == 'win32' else {'start_new_session': True}
-        subprocess.Popen([target.value], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, env=external_app_environment(), **options)
+        subprocess.Popen([target.value, *target.args], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, env=external_app_environment(), **options)
     else:
         raise ClientError('不支持的桌面 App 启动方式。')
 

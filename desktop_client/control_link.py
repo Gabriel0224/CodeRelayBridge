@@ -26,6 +26,17 @@ class ClientControlLink:
     def reset(self, key):
         self.retry.pop(key, None)
 
+    def worker_connected(self, key, child):
+        """Only fresh status from our own worker may suppress control polling."""
+        try:
+            path = self.session.specs[key].runtime_file
+            if path.stat().st_size > 64 * 1024:
+                return False
+            state = json.loads(path.read_text(encoding='utf-8'))
+            return state.get('pid') == child.pid and state.get('phase') == 'running' and (state.get('desktop_connected') is True) and (0 <= time.time() - state['updated_at'] < 10)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            return False
+
     def _journal(self, key):
         path = self.session.store.root / 'runtime' / ('control-' + key + '.json')
         try:
@@ -78,7 +89,7 @@ class ClientControlLink:
                     continue
                 child = self.session.children.get(key)
                 alive = child is not None and child.poll() is None
-                if alive and (not self.receipts.get(key)):
+                if alive and self.worker_connected(key, child) and (not self.receipts.get(key)):
                     continue
                 budget = self.retry.setdefault(key, ConnectionRetry())
                 if not budget.begin('relay'):

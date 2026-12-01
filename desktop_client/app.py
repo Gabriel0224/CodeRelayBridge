@@ -134,7 +134,7 @@ class BridgeCard(QFrame):
         buttons = QHBoxLayout()
         self.app_button = QPushButton('启动 App')
         self.app_button.setObjectName(f'{key}_launch_app')
-        self.app_button.setToolTip(f'启动本机 {title} 桌面 App 并恢复已配对桥接；不重新配对，不重启正在运行的 App。')
+        self.app_button.setToolTip('启动本机 Codex 并连接面板；不会重启正在运行的 Codex。' if key == 'codex' else f'启动本机 {title} 桌面 App 并恢复已配对桥接；不重新配对，不重启正在运行的 App。')
         self.app_button.clicked.connect(lambda _=False: self.launch_app.emit(self.key))
         buttons.addWidget(self.app_button)
         self.close_app_button = QPushButton('关闭 App')
@@ -173,7 +173,7 @@ class BridgeCard(QFrame):
         synced = running and item.get('relay_online', False)
         self.status_label.setText(bridge_status_text(item))
         cfg = item.get('config', {})
-        self.summary.setText('解除记录无法读取；不会恢复旧授权。' if item.get('pairing_record_error') else ('远端授权已撤销；请继续完成本地清理。' if item.get('remote_revoked') else '解除结果待确认；请继续解除，不会恢复旧授权。') if item.get('unpair_cleanup_pending') else '旧连接已断开，可清除旧凭证并重新配对。' if item.get('unpair_pending') else '重新配对后即可恢复连接。' if item.get('pairing_cancelled') else '尚未配对，请在配对管理中接入。' if item.get('needs_setup') else '连续 5 次连接未成功，桥接已断开；启动 App 或点击启动桥接可重新连接。' if item.get('retry_exhausted') else f"{cfg.get('label') or cfg.get('host_id') or '本机'} · " + ('网页与桌面已连接' if synced and state.get('desktop_connected') else '后台已同步，请打开桌面 App' if synced else '连接详情可展开查看'))
+        self.summary.setText('解除记录无法读取；不会恢复旧授权。' if item.get('pairing_record_error') else ('远端授权已撤销；请继续完成本地清理。' if item.get('remote_revoked') else '解除结果待确认；请继续解除，不会恢复旧授权。') if item.get('unpair_cleanup_pending') else '旧连接已断开，可清除旧凭证并重新配对。' if item.get('unpair_pending') else '重新配对后即可恢复连接。' if item.get('pairing_cancelled') else '尚未配对，请在配对管理中接入。' if item.get('needs_setup') else '连续 5 次连接未成功，桥接已断开；启动 App 或点击启动桥接可重新连接。' if item.get('retry_exhausted') else f"{cfg.get('label') or cfg.get('host_id') or '本机'} · " + ('网页与桌面已连接' if synced and state.get('desktop_connected') else '桌面 App 正在运行，尚未连接；请展开连接详情' if synced and app_running else '后台已同步，请打开桌面 App' if synced else '连接详情可展开查看'))
         if item.get('pairing_record_error'):
             self.detail.setText(item['error'])
         elif item.get('unpair_cleanup_pending'):
@@ -198,6 +198,8 @@ class BridgeCard(QFrame):
                 text += f'\n累计同步正文：↑ {sent / 1048576:.2f} MiB  ↓ {received / 1048576:.2f} MiB（不含 HTTP / TLS）'
                 if state.get('last_error'):
                     text += '\n最近连接错误：' + state['last_error']
+                    if self.key == 'codex' and app_running and ('没有找到此配置对应的原 Codex 本机调试接口' in state['last_error']):
+                        text += '\n请在任务空闲时正常关闭 Codex，再点击本页“启动 App”，即可连接面板。'
             self.detail.setText(text)
         for op, button in self.buttons.items():
             button.setEnabled(bridge_action_enabled(item, op, busy))
