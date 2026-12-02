@@ -722,31 +722,36 @@ def compact_public_items(items):
         result.append(item)
     return result
 
-def bounded_recent_items(items, budget=MAX_VIEW_ITEMS_BYTES):
-    """Keep complete recent items and the latest user prompt within the wire budget."""
-
-    def encoded_size(item, comma=False):
-        return len(json.dumps(item, ensure_ascii=False, separators=(',', ':'), default=str).encode()) + (1 if comma else 0)
-    selected = []
+def bounded_recent_items(items, budget=MAX_VIEW_ITEMS_BYTES, *, required_items=(), limit=None):
+    """Keep the newest output and actionable context without expanding live traffic."""
+    if not items:
+        return []
+    selected = set()
     used = 2
-    for item in reversed(items):
-        size = encoded_size(item, bool(selected))
+
+    def include(index):
+        nonlocal used
+        if index in selected:
+            return True
+        size = len(json.dumps(items[index], ensure_ascii=False, separators=(',', ':'), default=str).encode()) + bool(selected)
         if selected and used + size > budget:
-            break
-        selected.append(item)
+            return False
+        selected.add(index)
         used += size
-    latest_user = next((item for item in reversed(items) if item.get('type') in ('userMessage', 'steeringUserMessage')), None)
-    if latest_user is not None and latest_user not in selected:
-        anchor_size = encoded_size(latest_user, bool(selected))
-        if anchor_size <= budget - 2:
-            while selected and used + anchor_size > budget:
-                removed = selected.pop()
-                used -= encoded_size(removed, bool(selected))
-                used = 2 + sum((encoded_size(value, index > 0) for index, value in enumerate(selected)))
-                anchor_size = encoded_size(latest_user, bool(selected))
-            selected.append(latest_user)
-    selected.reverse()
-    return selected
+        return True
+    include(len(items) - 1)
+    required = {id(item) for item in required_items}
+    for index, item in enumerate(items):
+        if id(item) in required:
+            include(index)
+    latest_user = next((index for index in range(len(items) - 1, -1, -1) if items[index].get('type') in ('userMessage', 'steeringUserMessage')), None)
+    if latest_user is not None:
+        include(latest_user)
+    lower = max(0, len(items) - limit) if limit is not None else 0
+    for index in range(len(items) - 1, lower - 1, -1):
+        if not include(index):
+            break
+    return [items[index] for index in sorted(selected)]
 
 def async_question_replies(text):
     """Recognize the exact Desktop envelope; leave quoted/malformed text alone."""
@@ -1210,26 +1215,46 @@ def public_execution_state(state, turns=None, capacity_retry=None):
         phase = 'idle' if runtime.get('type') == 'idle' else 'unknown'
     return {'phase': phase, 'turnId': turn.get('turnId') or turn.get('id'), 'turnStatus': turn.get('status'), 'activeFlags': flags, 'activeCommandIds': [item.get('id') for item in non_user if active and in_progress and (item.get('type') in ('CommandExecution', 'commandExecution')) and (item.get('status') in ('inProgress', 'in_progress', 'running')) and item.get('id')][-4:], 'startedAtMs': timestamp_ms(turn.get('turnStartedAtMs')), 'hasOutput': bool(non_user)}
 
-def view_state(state, revision, owner, asset_factory=None, turn_cache=None, capacity_observation=None):
+def view_state(state, revision, owner, asset_factory=None, turn_cache=None, capacity_observation=None, *, full_history=False):
     history = state.get('turnHistory', {}).get('history', {})
     turns = state_turns(state)
 
+    def convert_item(item, turn, ti, ii):
+        normalized = normalize_item(item, f'{ti}-{ii}', asset_factory, turn_status=turn.get('status'))
+        set_item_timestamp(normalized, item, turn)
+        normalized['turnId'] = turn.get('turnId')
+        return normalized
+
     def convert_turn(turn, ti):
-        items = []
-        for ii, item in enumerate(turn.get('items', [])):
-            normalized = normalize_item(item, f'{ti}-{ii}', asset_factory, turn_status=turn.get('status'))
-            set_item_timestamp(normalized, item, turn)
-            normalized['turnId'] = turn.get('turnId')
-            items.append(normalized)
+        items = [convert_item(item, turn, ti, ii) for ii, item in enumerate(turn.get('items', []))]
         if turn.get('status') == 'failed' or turn.get('error'):
             items.append(set_item_timestamp(turn_error_notice(turn.get('turnId'), turn.get('error'), ti), turn=turn))
         return compact_public_items(items)
-    if turn_cache is not None and all((turn.get('turnId') for turn in turns)):
+    if not full_history and turn_cache is not None and all((turn.get('turnId') for turn in turns)):
         items, total_items = turn_cache.project(turns, convert_turn)
     else:
         items = compact_public_items([item for ti, turn in enumerate(turns) for item in convert_turn(turn, ti)])
         total_items = len(items)
-    recent_items = bounded_recent_items(items[-500:])
+    pending_questions = pending_async_questions(state)
+    pending_ids = {question['questionItemId'] for _, questions in pending_questions for question in questions}
+    if turn_cache is not None and (not full_history):
+        latest_user = next((item for turn in reversed(turns) for item in reversed(turn.get('items', [])) if item.get('type') in ('UserMessage', 'userMessage', 'SteeringUserMessage', 'steeringUserMessage')), None)
+        pending_objects = {id(item) for item, _ in pending_questions}
+        keys = {(item.get('turnId'), item.get('id')) for item in items}
+        order = {}
+        added = False
+        for ti, turn in enumerate(turns):
+            for ii, item in enumerate(turn.get('items', [])):
+                key = (turn.get('turnId'), item.get('id') or f'{ti}-{ii}')
+                order[key] = (ti, ii)
+                if key not in keys and (item is latest_user or id(item) in pending_objects):
+                    items.extend(compact_public_items([convert_item(item, turn, ti, ii)]))
+                    keys.add(key)
+                    added = True
+        if added:
+            items.sort(key=lambda item: order.get((item.get('turnId'), item.get('id')), (len(turns), 0)))
+    required = [item for item in items if any((question.get('questionItemId') in pending_ids for question in item.get('questions', [])))]
+    recent_items = items if full_history else bounded_recent_items(items, required_items=required, limit=500)
     status = state.get('threadRuntimeStatus', {}).get('type', 'unknown')
     latest_turn = turns[-1] if turns else {}
     capacity_retry = native_capacity_retry(state, turns, capacity_observation)
@@ -1242,7 +1267,7 @@ def view_state(state, revision, owner, asset_factory=None, turn_cache=None, capa
     sandbox_policy = latest_settings.get('sandboxPolicy') or current_permissions.get('sandboxPolicy') or {}
     full_access = profile_id == ':danger-full-access' or sandbox_policy.get('type') == 'dangerFullAccess'
     pending = public_pending_requests(state.get('requests', []), recent_items, state['id'])
-    return {'id': state['id'], 'title': state.get('title') or '未命名对话', 'cwd': state.get('cwd', ''), 'model': state.get('latestModel'), 'reasoningEffort': state.get('latestReasoningEffort'), 'serviceTier': latest_settings.get('serviceTier') or 'default', 'fullAccess': full_access, 'nativeMetadata': public_metadata({**state, 'activeTurn': latest_turn}), 'status': status, 'executionState': public_execution_state(state, turns, capacity_retry), 'source': 'desktop-live', 'owned': bool(owner) and status != 'notLoaded', 'canContinue': status == 'idle' and latest_turn.get('status') == 'interrupted' or bool(capacity_retry and capacity_retry['canContinue']), 'capacityRetry': capacity_retry, 'editableUserMessage': editable, 'canEditHistory': bool(owner) and status not in ('active', 'notLoaded'), 'lastTurnId': latest_turn.get('turnId'), 'revision': revision, 'updated': time.time(), 'items': recent_items, 'asyncQuestionState': {'pendingQuestionIds': [question['questionItemId'] for _, questions in pending_async_questions(state) for question in questions]}, 'totalItems': total_items, 'partialHistory': not history.get('isComplete', True) or len(recent_items) < total_items, 'pendingRequests': len(pending), 'requests': pending}
+    return {'id': state['id'], 'title': state.get('title') or '未命名对话', 'cwd': state.get('cwd', ''), 'model': state.get('latestModel'), 'reasoningEffort': state.get('latestReasoningEffort'), 'serviceTier': latest_settings.get('serviceTier') or 'default', 'fullAccess': full_access, 'nativeMetadata': public_metadata({**state, 'activeTurn': latest_turn}), 'status': status, 'executionState': public_execution_state(state, turns, capacity_retry), 'source': 'desktop-live', 'owned': bool(owner) and status != 'notLoaded', 'canContinue': status == 'idle' and latest_turn.get('status') == 'interrupted' or bool(capacity_retry and capacity_retry['canContinue']), 'capacityRetry': capacity_retry, 'editableUserMessage': editable, 'canEditHistory': bool(owner) and status not in ('active', 'notLoaded'), 'lastTurnId': latest_turn.get('turnId'), 'revision': revision, 'updated': time.time(), 'items': recent_items, 'asyncQuestionState': {'pendingQuestionIds': [question['questionItemId'] for _, questions in pending_questions for question in questions]}, 'totalItems': total_items, 'partialHistory': not history.get('isComplete', True) or len(recent_items) < total_items, 'pendingRequests': len(pending), 'requests': pending}
 PENDING_REQUEST_METHODS = {'item/commandExecution/requestApproval', 'item/fileChange/requestApproval', 'item/permissions/requestApproval', 'item/tool/requestUserInput', 'mcpServer/elicitation/request', 'item/plan/requestImplementation'}
 
 def public_pending_requests(requests, items, thread_id):

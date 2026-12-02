@@ -5335,6 +5335,25 @@ function renderTimeline(thread, preserveAnchor = null) {
   const timeline = $('timeline');
   const scrollTop = timeline.scrollTop;
   const nearBottom = timelineNearBottom();
+  // Prefix hydration and bounded live windows can change a segment's first
+  // item/key. Preserve the user's expansion by exact overlapping native items,
+  // so reading old history cannot fold away the latest running output.
+  const openProcessItems = new Set();
+  const openExecutionItems = new Set();
+  const expansionPrefix = `${historyKey()}/`;
+  const previousProcessKeys = new Set([...timeline.querySelectorAll('.process-group')]
+    .map(details => details.dataset.expansionKey).filter(Boolean));
+  const previousExecutionKeys = new Set([...timeline.querySelectorAll('.execution-group')]
+    .map(details => details.dataset.expansionKey).filter(Boolean));
+  const nextProcessKeys = new Set();
+  const nextExecutionKeys = new Set();
+  for (const [key, record] of rendered) {
+    if (!record.el.isConnected) continue;
+    const process = record.el.closest('.process-group');
+    const execution = record.el.closest('.execution-group');
+    if (process?.open && process.dataset.expansionKey?.startsWith(expansionPrefix)) openProcessItems.add(key);
+    if (execution?.open && execution.dataset.expansionKey?.startsWith(expansionPrefix)) openExecutionItems.add(key);
+  }
   const existing = new Set();
   const fragment = document.createDocumentFragment();
   renderHistoryNote(fragment, thread);
@@ -5380,6 +5399,10 @@ function renderTimeline(thread, preserveAnchor = null) {
       details.className = 'process-group';
       if (executionState) details.dataset.executionPhase = executionState.phase;
       const processKey = `${selected?.host || ''}/${selected?.thread || ''}/${group.key}`;
+      details.dataset.expansionKey = processKey;
+      nextProcessKeys.add(processKey);
+      const processKeys = processItems.map(itemKey);
+      if (processKeys.some(key => openProcessItems.has(key))) expandedProcesses.add(processKey);
       details.open = expandedProcesses.has(processKey);
       const summary = document.createElement('summary');
       const label = document.createElement('span');
@@ -5394,7 +5417,6 @@ function renderTimeline(thread, preserveAnchor = null) {
       const body = document.createElement('div');
       body.className = 'process-list';
       let processRendered = false;
-      const processKeys = processItems.map(item => `${item.turnId || ''}/${item.id}`);
       const renderProcessBody = () => {
         if (processRendered) return;
         processRendered = true;
@@ -5413,6 +5435,9 @@ function renderTimeline(thread, preserveAnchor = null) {
           const execution = document.createElement('details');
           execution.className = 'execution-group';
           const executionKey = `${processKey}/execution/${itemKey(block.items[0])}`;
+          execution.dataset.expansionKey = executionKey;
+          nextExecutionKeys.add(executionKey);
+          if (block.items.some(item => openExecutionItems.has(itemKey(item)))) expandedExecutionGroups.add(executionKey);
           execution.open = expandedExecutionGroups.has(executionKey);
           const executionHeader = document.createElement('summary');
           const executionTitle = document.createElement('strong');
@@ -5485,6 +5510,15 @@ function renderTimeline(thread, preserveAnchor = null) {
     reconcileConnectedChildren(turn, turnChildren);
     children.push(turn);
   });
+
+  // Retire replaced keys, otherwise revisiting a formerly open prefix could
+  // undo a later explicit Close. Keep other chats' expansion preferences.
+  for (const key of previousProcessKeys) {
+    if (key.startsWith(expansionPrefix) && !nextProcessKeys.has(key)) expandedProcesses.delete(key);
+  }
+  for (const key of previousExecutionKeys) {
+    if (key.startsWith(expansionPrefix) && !nextExecutionKeys.has(key)) expandedExecutionGroups.delete(key);
+  }
 
   for (const [key, record] of rendered) {
     if (!existing.has(key)) {

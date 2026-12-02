@@ -538,7 +538,7 @@ class Bridge:
             snap = {'id': tid, 'turns': [{**t, 'turnId': t['id']} for t in reversed(page['data'])], 'threadRuntimeStatus': {'type': 'idle'}}
             self.local.states[tid] = {'state': self.state(tid)}
             factory = lambda source, kind=None, name=None: self.local.register_asset(tid, source, kind, name)
-            return dict(items=view_state(snap, 0, True, asset_factory=factory)['items'], nextCursor=page.get('nextCursor'))
+            return dict(items=view_state(snap, 0, True, asset_factory=factory, full_history=True)['items'], nextCursor=page.get('nextCursor'))
         if action in ['native_read', 'native_action']:
             if p.get('operation') == 'project_status' and action == 'native_read':
                 old = self.results.get(p.get('operationId'))
