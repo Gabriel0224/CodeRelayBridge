@@ -2,9 +2,9 @@
 (async () => {
   const r = __crbRequire, s = __crbAccessScope;
   const sourceConversationId = SOURCE_THREAD_ID, sourceWorkspaceRoot = SOURCE_WORKSPACE_ROOT;
-  const account = s.get(r('r4QU').Ak);
+  const account = s.get(r('SPnB').chatGptAuthenticatedAccountId$);
   const check = () => {
-    if (s.get(r('r4QU').Ak) !== account) throw Error('账号已改变，请核对分支');
+    if (s.get(r('SPnB').chatGptAuthenticatedAccountId$) !== account) throw Error('账号已改变，请核对分支');
   };
   const origins = await r('QCJe').o({dirs: [sourceWorkspaceRoot], hostId: 'local'}, 'fork_conversation_actions');
   if (!(origins.origins.find(row => row.dir === sourceWorkspaceRoot)?.root ?? origins.origins[0]?.root))

@@ -19,6 +19,7 @@ class CDPHostAgent(HostAgent):
         self.ipc = SimpleNamespace(connected=False)
         self.transport_error = ''
         self.appserver = None
+        self.native_failures = 0
 
     def execute(self, command):
         action = command['action']
@@ -90,10 +91,13 @@ class CDPHostAgent(HostAgent):
                                 self.last_sent[tid] = view
                             self.sent_revisions[tid] = view['revision']
                     self.transport_error = ''
+                    self.native_failures = 0
             except Exception as exc:
                 self.transport_error = type(exc).__name__
                 self.ipc.connected = False
-                if self.stop.wait(3):
+                self.native_failures += 1
+                delay = min(60, 3 * 2 ** min(self.native_failures - 1, 5))
+                if self.stop.wait(delay):
                     return
             self.stop.wait(0.6)
 

@@ -30,7 +30,8 @@ if role == 'client':
     hidden += ['crb.codex.cdp.host']
     if sys.platform == 'win32':
         hidden += ['crb.terminal.windows_pty', 'winpty']
-    datas += [(str(repo / 'crb/codex/cdp' / name), 'crb/codex/cdp') for name in ('scope.js', 'find_loader.js', 'navigate_probe.js', 'native_nav_probe.js', 'queue_snapshot.js', 'native_worktree.js', 'LICENSE-acodex')]
+    cdp_assets = sorted((repo / 'crb/codex/cdp').glob('*.js')) + [repo / 'crb/codex/cdp/LICENSE-acodex']
+    datas += [(str(asset), 'crb/codex/cdp') for asset in cdp_assets]
     if sys.platform.startswith('linux'):
         from PyInstaller.utils.hooks import collect_submodules
         hidden += collect_submodules('Xlib')

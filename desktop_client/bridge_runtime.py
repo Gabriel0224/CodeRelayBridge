@@ -522,7 +522,9 @@ def package_probe():
         terminal_root = Path(sys._MEIPASS) / 'winpty'
         result['terminal_runtime'] = {name: (terminal_root / name).is_file() for name in ('conpty.dll', 'OpenConsole.exe', 'winpty.dll', 'winpty-agent.exe')}
         terminal_runtime_complete = all(result['terminal_runtime'].values())
-    result['passed'] = all(result['question_contract'].values()) and result['no_external_bridge_imports'] and all(result['edition_contract'].values()) and all(result['review_contract'].values()) and terminal_runtime_complete
+    from crb.codex.cdp import bootstrap
+    result['cdp_assets'] = {name: (Path(bootstrap.__file__).parent / name).is_file() for name in ('scope.js', 'find_loader.js', 'navigate_probe.js', 'native_module.js', 'native_nav_probe.js', 'queue_snapshot.js', 'native_worktree.js')}
+    result['passed'] = all(result['question_contract'].values()) and result['no_external_bridge_imports'] and all(result['edition_contract'].values()) and all(result['review_contract'].values()) and terminal_runtime_complete and all(result['cdp_assets'].values())
     return result
 
 def review_contract_probe(harness_core):

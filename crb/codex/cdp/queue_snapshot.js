@@ -1,7 +1,7 @@
 // Keep the original App's native queue read subscription alive for a short lease.
 // Background chats have no mounted composer to subscribe on CRB's behalf.
 (()=>{
- const r=__crbRequire,s=__crbAccessScope,id=THREAD_ID,identity=JSON.stringify(s.get(r("r4QU").Ak));
+ const r=__crbRequire,s=__crbAccessScope,id=THREAD_ID,identity=JSON.stringify(s.get(r("SPnB").chatGptAuthenticatedAccountId$));
  const watches=globalThis.__crbQueueReads??=new Map();
  if(globalThis.__crbQueueReadIdentity!==identity){
   for(const item of watches.values()){clearTimeout(item.timer);item.dispose();}

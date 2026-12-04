@@ -75,6 +75,10 @@ def check(role):
 
     def role_payload():
         if role == 'client':
+            from crb.codex.cdp import bootstrap
+            for name in ('scope.js', 'find_loader.js', 'navigate_probe.js', 'native_module.js', 'native_nav_probe.js', 'queue_snapshot.js', 'native_worktree.js'):
+                asset = Path(bootstrap.__file__).parent / name
+                assert asset.is_file() and asset.stat().st_size, name
             from desktop_client.bridge_runtime import load_core
             codex = load_core('codex')
             harness = load_core('deepseek')

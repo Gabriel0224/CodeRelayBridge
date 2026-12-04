@@ -22,6 +22,13 @@ class Bridge:
         self.agent = agent
         self.actions = list(type(self).actions) + ['project_delete', 'project_update_roots', 'move_project', 'continue_turn']
         self.c = CDP(agent.cfg)
+        try:
+            self._initialize(agent)
+        except BaseException:
+            self.c.close()
+            raise
+
+    def _initialize(self, agent):
         self.profile = self.c.profile
         self.codex_home = agent.home
         self.parent = ''
@@ -31,8 +38,7 @@ class Bridge:
         self.projects_pending = {}
         self.revisions = {}
         self.watch = {}
-        if not self.c.eval('typeof __crbManager!=="undefined"'):
-            initialize(self.c)
+        initialize(self.c)
         retained_projects = self.c.eval('typeof __crbPanelProjects!=="undefined"')
         self.c.eval('globalThis.__crbPanelProjects??={};true')
         self.native = NativeAPI(self)
@@ -70,7 +76,7 @@ class Bridge:
         self.requests.clear()
 
     def account_identity(self):
-        value = self.c.eval('JSON.stringify(__crbAccessScope.get(__crbRequire("r4QU").Ak))')
+        value = self.c.eval('JSON.stringify(__crbAccessScope.get(__crbRequire("SPnB").chatGptAuthenticatedAccountId$))')
         return hashlib.sha256(str(value).encode()).hexdigest()
 
     def reconnect(self):
@@ -231,7 +237,7 @@ class Bridge:
         return copy.deepcopy(self.local.models)
 
     def queued(self, tid):
-        script = (Path(__file__).parent / 'queue_snapshot.js').read_text().replace('THREAD_ID', json.dumps(tid))
+        script = (Path(__file__).parent / 'queue_snapshot.js').read_text(encoding='utf-8').replace('THREAD_ID', json.dumps(tid))
         deadline = time.monotonic() + 3
         while True:
             snapshot = self.c.eval(script)

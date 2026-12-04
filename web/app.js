@@ -3526,6 +3526,14 @@ function appendProjectGroup(host, group, threads, searching, parent = $('catalog
   parent.append(section);
 }
 
+function syncCatalogSelection() {
+  for (const row of $('catalog').querySelectorAll('.thread-row-wrap')) {
+    row.querySelector('.thread-row')?.classList.toggle('selected',
+      row.dataset.hostId === selected?.host && row.dataset.threadId === selected?.thread);
+  }
+  if (workspaceMode) syncWorkspaceOrderControls();
+}
+
 function renderCatalog({preload = true} = {}) {
   syncProjectLocator();
   syncSidebarSelectors();
@@ -3536,9 +3544,15 @@ function renderCatalog({preload = true} = {}) {
       ({host: sourceHost.id, label: sourceHost.label, online: sourceHost.online, thread})) ||
       (host && {id: host.id, online: host.online, projects: host.projects, threads: host.threads}),
     workspaceThreads.map(item => [item.host, item.thread]),
-    $('search').value, projectFilter, archiveFilter, selected, busy, window.SidebarPanel?.revision(host)
+    $('search').value, projectFilter, archiveFilter, busy, window.SidebarPanel?.revision(host),
+    workspaceMode ? [] : [...expandedGroups].filter(key => key.startsWith(`${host?.id}/`))
   ]);
-  if (signature === lastCatalog) return;
+  if (signature === lastCatalog) {
+    // Selecting another chat changes only the highlight. Keep the cached
+    // sections, pinned rows, focus and scroll position mounted in place.
+    syncCatalogSelection();
+    return;
+  }
   lastCatalog = signature;
   $('catalog').replaceChildren();
 
