@@ -135,7 +135,7 @@ class SyncMeter:
         result['updated_at'] = time.time()
         if self.agent:
             agent = self.agent
-            result['desktop_connected'] = bool(agent.ipc and agent.ipc.connected) if self.key == 'codex' else bool(agent.connected)
+            result['desktop_connected'] = agent.ipc is not None and agent.ipc.connected is True if self.key == 'codex' else bool(agent.connected)
             result['catalog_count'] = len(agent.catalog)
             result['models_count'] = len(agent.models)
             result['commands_inflight'] = len(agent.inflight)

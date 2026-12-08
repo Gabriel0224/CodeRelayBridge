@@ -327,8 +327,8 @@
       "exportSha256": "54a253357e995c9bb84e2367af8f8d3e34e6560737aa72a64cd83ec740d006df"
     },
     "crb/i18n/ui_translations.py": {
-      "canonicalSha256": "5564d76a158dea07911d18be853e5aaf88a9972224e04671f8c4365f37ddf958",
-      "exportSha256": "7c371e81ad53118fd96826d4f57d22517453443617dbd962c4bdbf979f2fba87"
+      "canonicalSha256": "2a060e7cad673c9a616c8db246fdbf9ca2c8cf5847f070b15260dce57e395863",
+      "exportSha256": "56a7b3df001907bfaac1523bde493ae898209521f236de23e4ef0a81272d04bb"
     },
     "crb/paths.py": {
       "canonicalSha256": "c8ce232fdde19433ddcaaf97f2d1ad17cda1e44bcf7a683fe56df96c36051551",
@@ -423,24 +423,24 @@
       "exportSha256": "b3e2d8c42763030deccb2df00f18ca252bec9792098fefcaa4c34300af299a33"
     },
     "desktop_client/__init__.py": {
-      "canonicalSha256": "7be263763f6d5f53cf8108d56de8d11c982cd5e38d51197d7159e43c1b2e5662",
-      "exportSha256": "bceafbfa0a62a4b51abc1189e31b530e8f36146eb7cbe1bea0c9f84785974d2e"
+      "canonicalSha256": "6755a248cab3618af893bca4f629b71b500c5d6f339a67d380625f1128436826",
+      "exportSha256": "b832b41f925976319b4b8c986fae178c8471f71c57ae5eca001db617a73dc745"
     },
     "desktop_client/acceptance.py": {
       "canonicalSha256": "a8dfa100dc35a0bf7c0a45a2549008b048b270b94b821838c0bffc95d9160318",
       "exportSha256": "2c3e71b6609ec47f82de662205484989bef5c9e81b32c18c2d8651f7da44c1f9"
     },
     "desktop_client/app.py": {
-      "canonicalSha256": "8691496655b1c3ffe39398b656dfd590d5581c47fc0a540dd1150e8c4795e782",
-      "exportSha256": "1811c5218492a744acf41d9196650e3feca7f6cb41f023719d16c7cd4a93892b"
+      "canonicalSha256": "f88c8346771c7dfa58d85c2625bf010dce017c26b145476734c217cc649aa2d6",
+      "exportSha256": "f3c5037fe0232e7039e315ffbd7046ecdbab84cc0b16ff146426b95fc215be55"
     },
     "desktop_client/backend.py": {
       "canonicalSha256": "fd9eae4c55a55c9cc123a9765538450fc745da218476180ad4b314d40f110ad8",
       "exportSha256": "e4a068a359fe753dc20745befbefb22eed6166d0936a7a50366e486bfcd1d1d5"
     },
     "desktop_client/bridge_runtime.py": {
-      "canonicalSha256": "3e125492f444c2c6e5b1065e5409712b085b12ce1ddac2af367350d256628376",
-      "exportSha256": "55bbf6df803c68a974b2a79addfe0aaedf07e6caef38aa4d8f01d212a589fe51"
+      "canonicalSha256": "813ae10aecdbedb68ac2e23740c68d90e29f9433cadd6b0c32a64c5ea5f1a13f",
+      "exportSha256": "0350a5b6d86b780cc9bf9da4b7d4fd7a01ebaa83205ce41b82d6d08d795e1012"
     },
     "desktop_client/bundle_core.py": {
       "canonicalSha256": "ced4cb4956a02f561cd8a2a1da70ec6a381614b969eebb8de8e6f747c57cba19",
@@ -455,8 +455,8 @@
       "exportSha256": "82e70a9882f0caaf0c64b6f4a75a0bc7d347f2bc30c0fff1a828485fd442fabb"
     },
     "desktop_client/control_link.py": {
-      "canonicalSha256": "77457e57fa0bacb0d807f7d6a70a8a0f7c22ae96425e8e0b12983f56c2540de9",
-      "exportSha256": "7423a37caed361ced990b0aa3d7155dca8c0d8e0d9cc45bcf45fa33776f28e6c"
+      "canonicalSha256": "ff6a07cc26dab1871f757736496178dc8d6f5d0bedcba9fb1c5a3e645e1ee043",
+      "exportSha256": "79123de65801417ec265026288294e120cce537e0b04dfad7224a128fe32e01c"
     },
     "desktop_client/edition.py": {
       "canonicalSha256": "177a3dac9701806f1f8094c4ec132657d7317b52eaaa538e227b71d4195f0a0a",

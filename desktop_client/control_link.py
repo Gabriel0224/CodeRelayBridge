@@ -89,7 +89,8 @@ class ClientControlLink:
                     continue
                 child = self.session.children.get(key)
                 alive = child is not None and child.poll() is None
-                if alive and self.worker_connected(key, child) and (not self.receipts.get(key)):
+                connected = alive and self.worker_connected(key, child)
+                if connected and (not self.receipts.get(key)):
                     continue
                 budget = self.retry.setdefault(key, ConnectionRetry())
                 if not budget.begin('relay'):
@@ -104,7 +105,7 @@ class ClientControlLink:
                     if not isinstance(support, dict) or support.get('protocol') != 1 or support.get('controlHeartbeat') is not True:
                         raise ValueError('Server does not support client control heartbeats')
                     results = dict(self.receipts.get(key, {}))
-                    payload = {'host': cfg['host_id'], 'label': cfg['label'], 'controlHeartbeat': True, 'clientControl': {'protocol': 1, 'version': VERSION, 'controlOnly': not alive, 'launchApp': True, 'startBridge': True, 'restartClient': True, 'retryExhausted': bool(entry.get('retry_exhausted'))}, 'results': results}
+                    payload = {'host': cfg['host_id'], 'label': cfg['label'], 'controlHeartbeat': True, 'clientControl': {'protocol': 1, 'version': VERSION, 'controlOnly': not connected, 'launchApp': True, 'startBridge': True, 'restartClient': True, 'retryExhausted': bool(entry.get('retry_exhausted'))}, 'results': results}
                     request = urllib.request.Request(endpoint, data=json.dumps(payload, separators=(',', ':')).encode(), headers={**headers, 'Content-Type': 'application/json'})
                     with self.opener.open(request, timeout=5) as response:
                         reply = json.loads(response.read(64 * 1024 + 1))

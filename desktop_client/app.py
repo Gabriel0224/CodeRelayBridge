@@ -18,7 +18,7 @@ from desktop_client.close_behavior import choose_window_close
 from desktop_client.platform_support import platform_name
 from desktop_client.i18n import QAction, QLabel, QPushButton, QCheckBox, QComboBox, QLineEdit, QToolButton, QMainWindow, QMenu, QMessageBox, QSystemTrayIcon, initialize, language_picker, tr
 from crb.i18n.ui_i18n import language
-STYLE = "\nQWidget { color: #243442; font-family: 'Microsoft YaHei UI'; font-size: 13px; }\nQMainWindow, #main { background: #f4f6f8; }\n#sidebar { background: #fff; border-right: 1px solid #e2e7ec; }\nQLabel#brand { color: #186957; font-size: 20px; font-weight: 700; }\nQLabel#heading { font-size: 24px; font-weight: 700; }\nQLabel#muted { color: #667785; }\nQLabel#status { font-size: 13px; font-weight: 600; color: #186957; background: #e6f3ed; border-radius: 6px; padding: 5px 9px; }\nQFrame#card { background: white; border: 1px solid #e0e6ec; border-radius: 12px; }\nQLabel#cardTitle { font-size: 17px; font-weight: 700; }\nQPushButton { background: #fff; border: 1px solid #d4dde5; border-radius: 7px;\n  padding: 8px 12px; min-height: 20px; }\nQPushButton:hover { background: #f0f5f7; border-color: #7fa99d; }\nQPushButton:pressed { background: #e4eeea; }\nQPushButton:disabled { color: #8795a0; background: #f5f7f9; border-color: #e4e9ee; }\nQPushButton#primary { color: white; background: #207861; border: 1px solid #207861; }\nQPushButton#primary:hover { background: #18604d; }\nQPushButton#danger { color: #b63f3f; border-color: #e7bdbd; }\nQPushButton#danger:hover { background: #fff0f0; }\nQPushButton#nav { text-align: left; border: none; background: transparent; padding: 11px 14px; }\nQPushButton#nav:checked { background: #e5f2ec; color: #186957; font-weight: 700; }\nQLineEdit, QComboBox, QPlainTextEdit { background: white; border: 1px solid #cbdcd2;\n border-radius: 7px; padding: 8px; selection-background-color: #c6e3d2; min-height: 20px; }\nQPlainTextEdit { font-family: Consolas, 'Microsoft YaHei UI'; font-size: 12px; }\nQLineEdit:read-only { background: #f4f6f8; color: #536675; }\nQCheckBox { spacing: 10px; padding: 6px 0; }\nQMenu { background: white; border: 1px solid #cadbd0; padding: 6px; }\nQMenu::item { padding: 7px 20px; }\nQMenu::item:selected { background: #dcebe2; }\nQMenu::item:disabled { color: #8795a0; }\nQScrollArea { border: none; background: transparent; }\nQScrollArea > QWidget > QWidget { background: transparent; }\nQToolButton { color: #526c7a; border: none; padding: 7px 0; text-align: left; }\nQToolButton:hover { color: #186957; }\n"
+STYLE = '\nQWidget { color: #243442; font-family: \'Microsoft YaHei UI\'; font-size: 13px; }\nQMainWindow, #main { background: #f4f6f8; }\n#sidebar { background: #fff; border-right: 1px solid #e2e7ec; }\nQLabel#brand { color: #186957; font-size: 20px; font-weight: 700; }\nQLabel#heading { font-size: 24px; font-weight: 700; }\nQLabel#muted { color: #667785; }\nQLabel#status { font-size: 13px; font-weight: 600; color: #186957; background: #e6f3ed; border-radius: 6px; padding: 5px 9px; }\nQLabel#status[connectionState="pending"] { color: #80611c; background: #f8f0dc; }\nQFrame#card { background: white; border: 1px solid #e0e6ec; border-radius: 12px; }\nQLabel#cardTitle { font-size: 17px; font-weight: 700; }\nQPushButton { background: #fff; border: 1px solid #d4dde5; border-radius: 7px;\n  padding: 8px 12px; min-height: 20px; }\nQPushButton:hover { background: #f0f5f7; border-color: #7fa99d; }\nQPushButton:pressed { background: #e4eeea; }\nQPushButton:disabled { color: #8795a0; background: #f5f7f9; border-color: #e4e9ee; }\nQPushButton#primary { color: white; background: #207861; border: 1px solid #207861; }\nQPushButton#primary:hover { background: #18604d; }\nQPushButton#danger { color: #b63f3f; border-color: #e7bdbd; }\nQPushButton#danger:hover { background: #fff0f0; }\nQPushButton#nav { text-align: left; border: none; background: transparent; padding: 11px 14px; }\nQPushButton#nav:checked { background: #e5f2ec; color: #186957; font-weight: 700; }\nQLineEdit, QComboBox, QPlainTextEdit { background: white; border: 1px solid #cbdcd2;\n border-radius: 7px; padding: 8px; selection-background-color: #c6e3d2; min-height: 20px; }\nQPlainTextEdit { font-family: Consolas, \'Microsoft YaHei UI\'; font-size: 12px; }\nQLineEdit:read-only { background: #f4f6f8; color: #536675; }\nQCheckBox { spacing: 10px; padding: 6px 0; }\nQMenu { background: white; border: 1px solid #cadbd0; padding: 6px; }\nQMenu::item { padding: 7px 20px; }\nQMenu::item:selected { background: #dcebe2; }\nQMenu::item:disabled { color: #8795a0; }\nQScrollArea { border: none; background: transparent; }\nQScrollArea > QWidget > QWidget { background: transparent; }\nQToolButton { color: #526c7a; border: none; padding: 7px 0; text-align: left; }\nQToolButton:hover { color: #186957; }\n'
 
 def scroll_page(content):
     scroll = QScrollArea()
@@ -93,10 +93,17 @@ class Work(QRunnable):
             logging.warning('%s: %s', self.name, redact(str(exc)))
             self.signals.failed.emit(self.name, redact(str(exc)))
 
+def desktop_connection_confirmed(item):
+    """Use the live worker's explicit App result, never just process presence."""
+    return item.get('instances') == 1 and item.get('enabled') is not False and (item.get('app_running') is not False) and (item.get('telemetry', {}).get('desktop_connected') is True) and (not any((item.get(key) for key in ('pairing_record_error', 'unpair_cleanup_pending', 'pairing_cancelled', 'needs_setup', 'needs_repair', 'error', 'retry_exhausted'))))
+
+def bridge_connected(item):
+    return item.get('relay_online') is True and desktop_connection_confirmed(item)
+
 def bridge_status_text(item):
     running = item.get('instances', 0) > 0
     synced = running and item.get('relay_online', False)
-    return '配对记录异常' if item.get('pairing_record_error') else '解除待完成' if item.get('unpair_cleanup_pending') else '已解除配对' if item.get('pairing_cancelled') else '尚未接入' if item.get('needs_setup') else '后台待修复' if item.get('needs_repair') else '状态异常' if item.get('error') else '重复实例' if item.get('instances', 0) > 1 else '未连接' if item.get('retry_exhausted') else '已连接' if synced and item.get('telemetry', {}).get('desktop_connected') else '等待桌面 App' if synced else '正在重连' if running and item.get('mode') in {'packaged', 'app-owned'} else '桥接运行中' if running else '桥接已暂停' if not item.get('enabled', True) else '桥接未运行'
+    return '配对记录异常' if item.get('pairing_record_error') else '解除待完成' if item.get('unpair_cleanup_pending') else '已解除配对' if item.get('pairing_cancelled') else '尚未接入' if item.get('needs_setup') else '后台待修复' if item.get('needs_repair') else '状态异常' if item.get('error') else '重复实例' if item.get('instances', 0) > 1 else '未连接' if item.get('retry_exhausted') else '桥接已暂停' if not item.get('enabled', True) else '已连接' if bridge_connected(item) else '桌面 App 未连接' if synced else '正在重连' if running and item.get('mode') in {'packaged', 'app-owned'} else '桥接运行中' if running else '桥接未运行'
 
 def bridge_action_enabled(item, operation, busy=False):
     if busy or not item.get('controllable') or any((item.get(key) for key in ('needs_setup', 'needs_repair', 'pairing_record_error', 'unpair_cleanup_pending', 'pairing_cancelled', 'error'))):
@@ -172,8 +179,13 @@ class BridgeCard(QFrame):
         state = item.get('telemetry', {})
         synced = running and item.get('relay_online', False)
         self.status_label.setText(bridge_status_text(item))
+        appearance = 'connected' if bridge_connected(item) else 'pending'
+        if self.status_label.property('connectionState') != appearance:
+            self.status_label.setProperty('connectionState', appearance)
+            self.status_label.style().unpolish(self.status_label)
+            self.status_label.style().polish(self.status_label)
         cfg = item.get('config', {})
-        self.summary.setText('解除记录无法读取；不会恢复旧授权。' if item.get('pairing_record_error') else ('远端授权已撤销；请继续完成本地清理。' if item.get('remote_revoked') else '解除结果待确认；请继续解除，不会恢复旧授权。') if item.get('unpair_cleanup_pending') else '旧连接已断开，可清除旧凭证并重新配对。' if item.get('unpair_pending') else '重新配对后即可恢复连接。' if item.get('pairing_cancelled') else '尚未配对，请在配对管理中接入。' if item.get('needs_setup') else '连续 5 次连接未成功，桥接已断开；启动 App 或点击启动桥接可重新连接。' if item.get('retry_exhausted') else f"{cfg.get('label') or cfg.get('host_id') or '本机'} · " + ('网页与桌面已连接' if synced and state.get('desktop_connected') else '桌面 App 正在运行，尚未连接；请展开连接详情' if synced and app_running else '后台已同步，请打开桌面 App' if synced else '连接详情可展开查看'))
+        self.summary.setText('解除记录无法读取；不会恢复旧授权。' if item.get('pairing_record_error') else ('远端授权已撤销；请继续完成本地清理。' if item.get('remote_revoked') else '解除结果待确认；请继续解除，不会恢复旧授权。') if item.get('unpair_cleanup_pending') else '旧连接已断开，可清除旧凭证并重新配对。' if item.get('unpair_pending') else '重新配对后即可恢复连接。' if item.get('pairing_cancelled') else '尚未配对，请在配对管理中接入。' if item.get('needs_setup') else '连续 5 次连接未成功，桥接已断开；启动 App 或点击启动桥接可重新连接。' if item.get('retry_exhausted') else f"{cfg.get('label') or cfg.get('host_id') or '本机'} · " + ('网页与桌面已连接' if bridge_connected(item) else '服务器已连接 · 桌面 App 未连接' if synced else '连接详情可展开查看'))
         if item.get('pairing_record_error'):
             self.detail.setText(item['error'])
         elif item.get('unpair_cleanup_pending'):
@@ -198,8 +210,12 @@ class BridgeCard(QFrame):
                 text += f'\n累计同步正文：↑ {sent / 1048576:.2f} MiB  ↓ {received / 1048576:.2f} MiB（不含 HTTP / TLS）'
                 if state.get('last_error'):
                     text += '\n最近连接错误：' + state['last_error']
-                    if self.key == 'codex' and app_running and ('没有找到此配置对应的原 Codex 本机调试接口' in state['last_error']):
-                        text += '\n请在任务空闲时正常关闭 Codex，再点击本页“启动 App”，即可连接面板。'
+            if self.key == 'codex' and running and item.get('enabled', True) and (not desktop_connection_confirmed(item)):
+                text += '\nCodex 未连接。服务端在线或 App 正在运行，不代表已接通对话。'
+                if app_running:
+                    text += '\n若 Codex 从其他入口启动，请在任务空闲时正常关闭，再点击本页“启动 App”连接。'
+                else:
+                    text += '\n请点击本页“启动 App”打开 Codex 并连接。'
             self.detail.setText(text)
         for op, button in self.buttons.items():
             button.setEnabled(bridge_action_enabled(item, op, busy))
@@ -833,11 +849,11 @@ class MainWindow(QMainWindow):
                 self.pairing_labels[key].setText('解除配对记录异常 · 不会恢复旧授权' if item.get('pairing_record_error') else ('授权已撤销 · 本地清理待完成' if item.get('remote_revoked') else '解除结果待确认 · 不会恢复旧授权') if item.get('unpair_cleanup_pending') else '旧连接已断开 · 可清除并重新配对' if item.get('unpair_pending') else '已解除配对 · 可重新接入' if item.get('pairing_cancelled') else '尚未配对' if item.get('needs_setup') else f"{cfg.get('label') or '本机'} · 设备 {cfg.get('host_id', '—')} · 独立连接凭证已保存")
                 self.unpair_buttons[key].setText('继续解除' if item.get('unpair_cleanup_pending') else '清除旧连接' if item.get('unpair_pending') else '解除配对')
                 self.unpair_buttons[key].setEnabled(not self.busy_key and (not item.get('needs_setup') or item.get('unpair_pending', False)))
-                state = '记录异常' if item.get('error') or item.get('pairing_record_error') else '解除待完成' if item.get('unpair_cleanup_pending') else '已解除配对' if item.get('pairing_cancelled') else '未接入' if item.get('needs_setup') else '待修复' if item.get('needs_repair') else '已暂停' if not item.get('enabled', True) else '未连接' if item.get('retry_exhausted') else '已连接' if item.get('relay_online') and item.get('telemetry', {}).get('desktop_connected') else '等待桌面 App' if not item.get('app_running', True) else '连接中'
+                state = '记录异常' if item.get('error') or item.get('pairing_record_error') else '解除待完成' if item.get('unpair_cleanup_pending') else '已解除配对' if item.get('pairing_cancelled') else '未接入' if item.get('needs_setup') else '待修复' if item.get('needs_repair') else '已暂停' if not item.get('enabled', True) else '未连接' if item.get('retry_exhausted') else '已连接' if bridge_connected(item) else '桌面 App 未连接' if item.get('relay_online') is True else '等待桌面 App' if not item.get('app_running', True) else '连接中'
                 states.append(f"{item['title']} {state}")
             if self.tray:
                 self.tray.setToolTip('Relay Client\n' + ' · '.join(states))
-                healthy = all((not i.get('error') and (not i.get('pairing_record_error')) and (not i.get('needs_repair')) and (i.get('pairing_cancelled') or i.get('needs_setup') or (not i.get('enabled', True) and (not i.get('needs_repair'))) or (i.get('telemetry', {}).get('desktop_connected') and i.get('relay_online'))) and (not i.get('unpair_pending')) for i in result))
+                healthy = all((not i.get('error') and (not i.get('pairing_record_error')) and (not i.get('needs_repair')) and (i.get('pairing_cancelled') or i.get('needs_setup') or (not i.get('enabled', True) and (not i.get('needs_repair'))) or bridge_connected(i)) and (not i.get('unpair_pending')) for i in result))
                 self.tray.setIcon(app_icon('#2f7959' if healthy else '#bd8431'))
             needs_setup = any((i.get('needs_setup') for i in result))
             self.setup_button.setEnabled(needs_setup and (not self.busy_key))
