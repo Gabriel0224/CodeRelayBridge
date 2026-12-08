@@ -37,9 +37,9 @@ Platforms are released independently; only changed platforms are uploaded. The t
 
 | Platform | Client | Server |
 | --- | --- | --- |
-| Windows x64 | [v0.6.115 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.115/RelayClient-0.6.115-Standard-Windows-x64-Setup.exe) | [v0.6.113 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.113/RelayServer-0.6.113-Standard-Windows-x64-Setup.exe) |
-| Linux x64 (Ubuntu / Mint) | [v0.6.115 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.115/RelayClient-0.6.115-Standard-Linux-x64.deb) | [v0.6.113 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.113/RelayServer-0.6.113-Standard-Linux-x64.deb) |
-| macOS 27+ Apple Silicon | [v0.6.115 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.115/RelayClient-0.6.115-Standard-macOS27-arm64.dmg) | [v0.6.113 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.113/RelayServer-0.6.113-Standard-macOS27-arm64.dmg) |
+| Windows x64 | [v0.6.116 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.116/RelayClient-0.6.116-Standard-Windows-x64-Setup.exe) | [v0.6.113 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.113/RelayServer-0.6.113-Standard-Windows-x64-Setup.exe) |
+| Linux x64 (Ubuntu / Mint) | [v0.6.116 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.116/RelayClient-0.6.116-Standard-Linux-x64.deb) | [v0.6.113 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.113/RelayServer-0.6.113-Standard-Linux-x64.deb) |
+| macOS 27+ Apple Silicon | [v0.6.116 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.116/RelayClient-0.6.116-Standard-macOS27-arm64.dmg) | [v0.6.113 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.113/RelayServer-0.6.113-Standard-macOS27-arm64.dmg) |
 
 The client and server are separate applications. Complete packages include Python, Qt, and runtime dependencies; Linux may also require system graphical libraries. Install and sign in to the original Codex or DeepSeek Harness desktop app separately.
 
