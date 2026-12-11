@@ -423,8 +423,8 @@
       "exportSha256": "b3e2d8c42763030deccb2df00f18ca252bec9792098fefcaa4c34300af299a33"
     },
     "desktop_client/__init__.py": {
-      "canonicalSha256": "6755a248cab3618af893bca4f629b71b500c5d6f339a67d380625f1128436826",
-      "exportSha256": "b832b41f925976319b4b8c986fae178c8471f71c57ae5eca001db617a73dc745"
+      "canonicalSha256": "cee43f15555dfaf9edc221ea7446b558a6c93ad4783b2eaa833d51358da47d58",
+      "exportSha256": "0ff2add78ceb34e5cd5dbfc28b20eb8ed34744b4932f052c08ebc9c6c5e8317b"
     },
     "desktop_client/acceptance.py": {
       "canonicalSha256": "a8dfa100dc35a0bf7c0a45a2549008b048b270b94b821838c0bffc95d9160318",
