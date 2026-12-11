@@ -52,7 +52,9 @@ def marker_owned_by_user(marker):
     try:
         user = win32security.GetTokenInformation(token, win32security.TokenUser)[0]
         owner = win32security.GetFileSecurity(str(marker), win32security.OWNER_SECURITY_INFORMATION).GetSecurityDescriptorOwner()
-        return win32security.ConvertSidToStringSid(user) == win32security.ConvertSidToStringSid(owner)
+        default_owner = win32security.GetTokenInformation(token, win32security.TokenOwner)
+        sid = win32security.ConvertSidToStringSid
+        return sid(owner) in {sid(user), sid(default_owner)}
     finally:
         token.Close()
 
