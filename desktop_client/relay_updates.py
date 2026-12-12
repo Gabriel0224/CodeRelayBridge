@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -289,6 +290,47 @@ def package_executable(root, role):
     product = product_name(role)
     return root / 'Contents/MacOS' / product if sys.platform == 'darwin' else root / (product + ('.exe' if sys.platform == 'win32' else ''))
 
+def installer_failure(work, archive, role, code, reason):
+    """Keep one bounded local diagnosis after the failed work tree is removed."""
+    work = Path(work)
+    target = work.parent / 'last-install-error.json'
+    tail = ''
+    signals = []
+    try:
+        with (work / 'installer-extract.log').open('rb') as stream:
+            first = stream.read(2)
+            stream.seek(0)
+            head = stream.read(4 * 1024 * 1024)
+            stream.seek(0, 2)
+            start = max(0, stream.tell() - 8192)
+            if first in (b'\xff\xfe', b'\xfe\xff'):
+                start -= start % 2
+            stream.seek(start)
+            raw = stream.read(8192)
+        encoding = 'utf-16-le' if first == b'\xff\xfe' else 'utf-16-be' if first == b'\xfe\xff' else 'utf-8-sig'
+        tail = raw.decode(encoding, errors='replace')
+        pattern = 'MoveFile:|PrepareToInstall failed|Exception|Defaulting to Abort|failed[;:]|错误代码|拒绝访问'
+        signals = [line[:1024] for line in head.decode(encoding, errors='replace').splitlines() if re.search(pattern, line, re.I)][-16:]
+    except OSError:
+        pass
+    record = {'schema': 1, 'operation': 'windows-installer-extraction', 'role': role, 'package': Path(archive).name, 'exitCode': code, 'reason': reason, 'logSignals': signals, 'logTail': tail}
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', prefix='.installer-error-', dir=work.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump(record, stream, ensure_ascii=False, indent=2)
+        os.replace(temporary, target)
+        temporary = None
+        return str(target)
+    except OSError:
+        return ''
+    finally:
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+
 def extract_package(archive, work, role):
     product = product_name(role)
     if str(archive).endswith('.deb'):
@@ -307,10 +349,22 @@ def extract_package(archive, work, role):
         root = work / 'extracted'
         if root.exists() or root.is_symlink():
             raise UpdateError('更新缓存目录身份异常。')
-        result = subprocess.run([str(archive), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CRBEXTRACT=' + str(root)], capture_output=True, timeout=180, creationflags=subprocess.CREATE_NO_WINDOW)
+        try:
+            result = subprocess.run([str(archive), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CRBEXTRACT=' + str(root), '/LOG=' + str(work / 'installer-extract.log')], capture_output=True, timeout=180, creationflags=subprocess.CREATE_NO_WINDOW)
+        except subprocess.TimeoutExpired:
+            diagnostic = installer_failure(work, archive, role, None, 'timeout')
+            raise UpdateError('安装包解压超时，原程序未改变。' + ('\n' + diagnostic if diagnostic else '')) from None
+        except OSError as error:
+            diagnostic = installer_failure(work, archive, role, getattr(error, 'winerror', None), 'process-start')
+            raise UpdateError('无法启动安装包，原程序未改变。' + ('\n' + diagnostic if diagnostic else '')) from None
         if result.returncode:
-            raise UpdateError('安装包解压失败，原程序未改变。')
+            diagnostic = installer_failure(work, archive, role, result.returncode, 'nonzero-exit')
+            raise UpdateError('安装包解压失败，原程序未改变。' + '\n' + '安装器退出码：' + str(result.returncode) + ('\n' + diagnostic if diagnostic else ''))
         validate_tree(root / product)
+        try:
+            (work.parent / 'last-install-error.json').unlink(missing_ok=True)
+        except OSError:
+            pass
         return root / product
     if sys.platform == 'darwin':
         import plistlib

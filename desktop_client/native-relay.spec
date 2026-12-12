@@ -54,7 +54,7 @@ a = Analysis([str(repo / ('desktop_client/run_client.py' if role == 'client' els
 if any((item[0].startswith(('tests.', 'desktop_client.test_', 'desktop_server.test_')) for item in a.pure)):
     raise RuntimeError('Development tests must never enter the native package')
 if sys.platform == 'win32':
-    a.binaries = [item for item in a.binaries if Path(item[0]).name.lower() not in {'icuuc.dll', 'icudt78.dll'}]
+    a.binaries = [item for item in a.binaries if Path(item[0]).name.lower() not in {'icuuc.dll', 'icudt78.dll', 'ucrtbase.dll'}]
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=product, console=False, upx=False, codesign_identity=None, entitlements_file=None, argv_emulation=False)
 coll = COLLECT(exe, a.binaries, a.datas, name=product, strip=False, upx=False)

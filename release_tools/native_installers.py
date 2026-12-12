@@ -18,10 +18,11 @@ def windows_uninstaller(directory, compiler=None):
     compiler = compiler or os.environ.get('CRB_CC') or shutil.which('gcc')
     if not compiler:
         raise RuntimeError('A MinGW-w64 x64 C compiler is required for the uninstall launcher')
-    machine = subprocess.run([str(compiler), '-dumpmachine'], check=True, capture_output=True, text=True, timeout=15).stdout.strip()
+    process_options = {'stdin': subprocess.DEVNULL, 'creationflags': getattr(subprocess, 'CREATE_NO_WINDOW', 0)}
+    machine = subprocess.run([str(compiler), '-dumpmachine'], check=True, capture_output=True, text=True, timeout=15, **process_options).stdout.strip()
     if machine != 'x86_64-w64-mingw32':
         raise RuntimeError('The uninstall launcher requires the native Windows x64 target')
-    subprocess.run([str(compiler), '-Os', '-s', '-mwindows', '-nostdlib', '-fno-stack-protector', '-fno-ident', '-Werror', '-Wl,--entry=entry,--no-insert-timestamp,--dynamicbase,--nxcompat,--high-entropy-va', str(Path(__file__).with_name('windows_uninstall.c')), '-o', str(target), '-lkernel32', '-luser32', '-ladvapi32'], check=True, capture_output=True, timeout=60)
+    subprocess.run([str(compiler), '-Os', '-s', '-mwindows', '-nostdlib', '-fno-stack-protector', '-fno-ident', '-Werror', '-Wl,--entry=entry,--no-insert-timestamp,--dynamicbase,--nxcompat,--high-entropy-va', str(Path(__file__).with_name('windows_uninstall.c')), '-o', str(target), '-lkernel32', '-luser32', '-ladvapi32'], check=True, capture_output=True, timeout=60, **process_options)
     import pefile
     binary = pefile.PE(str(target))
     dependencies = {entry.dll.decode('ascii').lower() for entry in binary.DIRECTORY_ENTRY_IMPORT}
@@ -46,7 +47,7 @@ def build_windows(payload, output, role, edition, version, compiler=None):
         raise FileExistsError('Refusing to overwrite an existing installer')
     script = Path(__file__).with_name('windows-installer.iss')
     command = [str(compiler), '/Qp', '/DSource=' + str(payload), '/DProduct=' + product, '/DRole=' + role, '/DEdition=' + edition, '/DVersion=' + version, '/DOutput=' + str(output), '/DOutputName=' + target.stem, '/DBackupReserve=' + str(max(256 * 1024 ** 2, 2 * sum((p.stat().st_size for p in (payload / product).rglob('*') if p.is_file())))), str(script)]
-    compiled = subprocess.run(command, capture_output=True, timeout=300)
+    compiled = subprocess.run(command, capture_output=True, timeout=300, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     if compiled.returncode:
         raise RuntimeError('Inno Setup compilation failed: ' + (compiled.stdout + compiled.stderr).decode('utf-8', errors='replace')[-5000:])
     if not target.is_file():

@@ -71,7 +71,7 @@ Type: filesandordirs; Name: "{app}"
 Type: filesandordirs; Name: "{app}\*"; Check: not PayloadOnly
 
 [Code]
-var Extraction, PreviousPayload, SelectedDirectory: String; InstallBegan, InstallCommitted: Boolean;
+var Extraction, PreviousPayload, SelectedDirectory: String; BackupMoved, InstallCommitted: Boolean;
 
 function LaunchArguments(Param: String): String;
 begin
@@ -208,28 +208,6 @@ begin
   end;
 end;
 
-function CopyPayload(Source, Destination: String): Boolean;
-var Row: TFindRec; FromPath, ToPath: String;
-begin
-  Result := False;
-  if not ForceDirectories(Destination) then Exit;
-  if FindFirst(AddBackslash(Source) + '*', Row) then begin
-    try repeat
-      if (Row.Name <> '.') and (Row.Name <> '..') then begin
-        if (Row.Attributes and $400) <> 0 then Exit;
-        FromPath := AddBackslash(Source) + Row.Name; ToPath := AddBackslash(Destination) + Row.Name;
-        if (Row.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then begin
-          if not CopyPayload(FromPath, ToPath) then Exit;
-        end else begin
-          if not FileCopy(FromPath, ToPath, False) then Exit;
-          if GetSHA256OfFile(FromPath) <> GetSHA256OfFile(ToPath) then Exit;
-        end;
-      end;
-    until not FindNext(Row); finally FindClose(Row); end;
-  end;
-  Result := True;
-end;
-
 function InitializeSetup: Boolean;
 var Root: String;
 begin
@@ -278,9 +256,16 @@ begin
   if Result <> '' then Exit;
   SelectedDirectory := Path;
   if (PreviousPayload = '') and DirExists(Path) and not EmptyDirectory(Path) then begin
-    PreviousPayload := StateDirectory('') + '\backups\app-' + GetDateTimeString('yyyymmddhhnnss', '-', ':') + '-' + IntToStr(SystemTickCount);
-    if DirExists(PreviousPayload) or not CopyPayload(Path, PreviousPayload) then begin
+    { A sibling stays on the same volume even with a custom installation path.
+      Move the complete, closed application instead of copying live DLLs. }
+    PreviousPayload := Path + '.crb-backup-' + GetDateTimeString('yyyymmddhhnnss', '-', ':') + '-' + IntToStr(SystemTickCount);
+    if DirExists(PreviousPayload) or FileExists(PreviousPayload) or
+       not SafeDirectory(PreviousPayload) or not RenameFile(Path, PreviousPayload) then begin
+      Log('CRB: application backup move failed, error=' + IntToStr(DLLGetLastError));
       PreviousPayload := ''; Result := 'CRB: backup could not complete. Existing application was not replaced.';
+    end else begin
+      BackupMoved := True;
+      Log('CRB: previous application moved to ' + PreviousPayload);
     end;
   end;
 end;
@@ -288,18 +273,23 @@ end;
 procedure CurStepChanged(Step: TSetupStep);
 begin
   if PayloadOnly then Exit;
-  if Step = ssInstall then InstallBegan := True;
   if Step = ssPostInstall then InstallCommitted := True;
 end;
 
 procedure DeinitializeSetup;
 begin
-  if (PreviousPayload <> '') and InstallBegan and not InstallCommitted then begin
+  if (PreviousPayload <> '') and BackupMoved and not InstallCommitted then begin
     if SafeDirectory(SelectedDirectory) and SafeContents(SelectedDirectory) and SafeDirectory(PreviousPayload) and SafeContents(PreviousPayload) then begin
-      if DelTree(AddBackslash(SelectedDirectory) + '*', True, True, True) and CopyPayload(PreviousPayload, SelectedDirectory) then
+      if ((not DirExists(SelectedDirectory)) or DelTree(SelectedDirectory, True, True, True)) and
+         RenameFile(PreviousPayload, SelectedDirectory) then
         Log('CRB: restored the previous application payload after interrupted installation.')
       else Log('CRB: automatic restore was incomplete; the verified backup is retained at ' + PreviousPayload);
     end;
+  end else if (PreviousPayload <> '') and BackupMoved and InstallCommitted then begin
+    if FileExists(AddBackslash(SelectedDirectory) + '{#Product}.exe') and
+       SafeDirectory(PreviousPayload) and SafeContents(PreviousPayload) then
+      if not DelTree(PreviousPayload, True, True, True) then
+        Log('CRB: installation completed; old application cleanup could not finish at ' + PreviousPayload);
   end;
 end;
 
