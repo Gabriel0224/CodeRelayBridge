@@ -423,8 +423,8 @@
       "exportSha256": "b3e2d8c42763030deccb2df00f18ca252bec9792098fefcaa4c34300af299a33"
     },
     "desktop_client/__init__.py": {
-      "canonicalSha256": "9b68a90312a1421092cf388475ee8f044eac7320795ed32f7c4da93bcdf210b1",
-      "exportSha256": "51cfc6bca7e3e4a088f7b2c924c7685d1bc3b1e3b94ea8f0f83959992e72f346"
+      "canonicalSha256": "57940485a73574423eaa257942badc78529322eb8311f3ab582852e53816ce08",
+      "exportSha256": "5b9f895ccd45f1940a3141dfceb7795022a4711e57e583bac86b6a8a032c388a"
     },
     "desktop_client/acceptance.py": {
       "canonicalSha256": "a8dfa100dc35a0bf7c0a45a2549008b048b270b94b821838c0bffc95d9160318",
@@ -771,16 +771,16 @@
       "exportSha256": "6463c7fd6a0e31a50162212d2f6a70a4c3bfd7d3ebc43541a7d881705d87de6c"
     },
     "release_tools/native_installers.py": {
-      "canonicalSha256": "bb934e22759c1d88681c508d5f0e1b863aa32e764f36603520abe8184fca0421",
-      "exportSha256": "f245e2b9a2d8574dd5afa4cc6ba5ad70c33c7ba13f2e3e5f5257a63104604e9c"
+      "canonicalSha256": "9b227cd8c043149f8170b78c4fd64d6f3bd888a06e2d13223458326515001c83",
+      "exportSha256": "40f6ef35181ca58d3267ebbbd0eedb19b5a002ed3df6cadee630c135ccd5c9a6"
     },
     "release_tools/package.json": {
       "canonicalSha256": "16a63b491179ebff00b93596901c8c03bc660e022328763b2d2adc3c224e4305",
       "exportSha256": "16a63b491179ebff00b93596901c8c03bc660e022328763b2d2adc3c224e4305"
     },
     "release_tools/package_release.py": {
-      "canonicalSha256": "769e4f0052420cb2132d20c40b316e79fd47983c7bf820d2d0e9b60acd982e97",
-      "exportSha256": "5a5e324eb752d7de01a01a80f1fd05ffa9bdf8f904e0ff3c3fc2190ab56f24ab"
+      "canonicalSha256": "0d863ef9b00034b029911e35aebbd341102a8a238019c24af2afdd22d27b3cdc",
+      "exportSha256": "d9830b26df88d816cbc89d22b4ba0b53c1c031afe93fae5baade848666d28867"
     },
     "release_tools/prepare-linux.sh": {
       "canonicalSha256": "3484391940e5477d922521d672d9e6ace3c76a768692d9deefd5867ff9f53847",

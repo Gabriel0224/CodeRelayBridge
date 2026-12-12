@@ -138,6 +138,8 @@ def windows(output, client_only=False):
         assert tree_hashes(extracted) == tree_hashes(stage / product), 'Installer changed the verified native payload'
         checks.append({'check': 'native-installer-extraction', 'passed': True})
         item = {'version': VERSION, 'platform': 'Windows-x64', 'role': role, 'edition': edition, 'editionLabel': LABELS[edition], 'file': archive.name, 'bytes': archive.stat().st_size, 'sha256': sha256(archive), 'checks': checks, 'legacyUpdate': compatibility, 'bridgeSourceHashes': deps.get('bridgeSourceHashes', {})}
+        from release_tools.native_installers import automatic_update_artifact
+        item['automaticUpdate'] = automatic_update_artifact(item)
         results.append(item)
         print(json.dumps(item), flush=True)
     (output / 'verification-windows.json').write_text(json.dumps({'version': VERSION, 'packages': results}, indent=2), encoding='utf-8')

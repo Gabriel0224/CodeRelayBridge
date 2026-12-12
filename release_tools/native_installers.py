@@ -54,6 +54,23 @@ def build_windows(payload, output, role, edition, version, compiler=None):
         raise RuntimeError('Native installer compiler did not produce its output')
     return target
 
+def automatic_update_artifact(record):
+    """Windows updates use the verified ZIP payload; Setup remains the manual installer.
+
+    Older clients already validate and transactionally install these archives.
+    They need not execute an installer just to obtain application files.
+    """
+    selected = record
+    if record.get('platform') == 'Windows-x64':
+        selected = record.get('legacyUpdate', {})
+        installer = record.get('file', '')
+        if not installer.endswith('-Windows-x64-Setup.exe') or selected.get('file') != installer.removesuffix('-Setup.exe') + '.zip':
+            raise ValueError('Windows automatic updates require their matching complete ZIP payload')
+    result = {key: selected.get(key) for key in ('file', 'bytes', 'sha256')}
+    if not isinstance(result['file'], str) or not result['file'] or type(result['bytes']) is not int or (result['bytes'] <= 0) or (not isinstance(result['sha256'], str)) or (len(result['sha256']) != 64) or any((c not in '0123456789abcdef' for c in result['sha256'])):
+        raise ValueError('Automatic update payload identity is incomplete')
+    return result
+
 def deb_control(role, edition, version, minimum_glibc):
     product = 'Client' if role == 'client' else 'Server'
     return '\n'.join(['Package: coderelaybridge-' + role, 'Version: ' + version + '-1', 'Architecture: amd64', 'Section: utils', 'Priority: optional', 'Maintainer: Gabriel <gabriel940368@gmail.com>', 'Depends: ' + ('python3, ' if role == 'server' else 'wl-clipboard, ') + 'libc6 (>= ' + minimum_glibc + '), libstdc++6, libgcc-s1, libgl1, libegl1, libdbus-1-3, libxkbcommon0, libxcb1, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-render-util0, libxcb-xinerama0, libxcb-xkb1, libx11-xcb1, libxkbcommon-x11-0, pkexec | policykit-1', 'X-CRB-Role: ' + role, 'X-CRB-Edition: ' + edition, 'Description: CodeRelayBridge ' + product + ' desktop bridge', ' Self-contained desktop application. Model applications remain local.', ' User pairing, configuration and history are not removed on uninstall.', ''])
