@@ -37,11 +37,11 @@
 
 | 平台 | 客户端 | 服务端 |
 | --- | --- | --- |
-| Windows x64 | [v0.6.117 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.117/RelayClient-0.6.117-Standard-Windows-x64-Setup.exe) | [v0.6.113 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.113/RelayServer-0.6.113-Standard-Windows-x64-Setup.exe) |
+| Windows x64 | [v0.6.120 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.120/RelayClient-0.6.120-Standard-Windows-x64-Setup.exe) | [v0.6.120 · Setup.exe](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.120/RelayServer-0.6.120-Standard-Windows-x64-Setup.exe) |
 | Linux x64（Ubuntu / Mint） | [v0.6.116 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.116/RelayClient-0.6.116-Standard-Linux-x64.deb) | [v0.6.113 · DEB](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.113/RelayServer-0.6.113-Standard-Linux-x64.deb) |
 | macOS 27+ Apple Silicon | [v0.6.116 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.116/RelayClient-0.6.116-Standard-macOS27-arm64.dmg) | [v0.6.113 · DMG](https://github.com/Gabriel0224/CodeRelayBridge/releases/download/v0.6.113/RelayServer-0.6.113-Standard-macOS27-arm64.dmg) |
 
-客户端和服务端是独立程序。完整安装包包含 Python、Qt 和运行依赖；Linux 可能还需要系统图形库。原 Codex／DeepSeek Harness 桌面应用需另外安装并登录。
+客户端和服务端是独立程序。完整安装包包含 Python、Qt；Windows 安装器会检查系统微软 C++ 运行库，缺失时由交互安装补齐。自动更新依赖不足会保留原程序并提示。Linux 可能还需要系统图形库。原 Codex／DeepSeek Harness 桌面应用需另外安装并登录。
 
 此仓库提供普通版源码和安装包。普通版不依赖 Cockpit；Cockpit 集成版通过单独的私有仓库提供。
 
