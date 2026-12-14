@@ -41,6 +41,8 @@ CRB 不自带穿透云、VPN、公共服务器或共享账号。Tailscale/ZeroTi
 
 从本项目的 [GitHub Releases](https://github.com/Gabriel0224/CodeRelayBridge/releases) 下载对应系统和角色的完整包。普通版公开发布；Cockpit 集成版不在这个公开仓库提供。不要把客户端当服务端用，或把 Windows 包放到 Linux 使用。
 
+Windows 安装器会检查系统中的微软 C++ 运行库。若缺失或过旧，交互安装会从微软的固定下载地址获取经 SHA-256 校验的官方安装程序，由微软界面处理许可和管理员确认。已有兼容运行库时直接复用；静默安装和仅解包不会安装系统组件，依赖不足时保留旧程序并提示运行交互安装器。
+
 - **Windows x64**：运行对应的 `*-Setup.exe`，在向导中选择程序专用的安装目录，完成当前用户安装，然后从开始菜单启动客户端或服务端。重新安装默认沿用原目录；更换位置需先卸载，配对、设置和历史会保留。卸载可双击主程序同级的 `Uninstall.exe`，也可使用系统“已安装的应用”。升级／卸载前退出对应 Relay 并停止其服务；不必关闭 Codex／DeepSeek。不要单独移动安装目录里的 EXE 或 DLL。
 - **Ubuntu / Mint（Linux x64）**：下载对应 `.deb`，运行 `sudo apt install --reinstall ./安装包文件名.deb` 自动处理声明的系统依赖，然后从桌面应用菜单启动。程序由包管理器维护，位于 `/opt/coderelaybridge/`；配置和配对保留在个人目录。不使用 sudo 启动桌面 UI。旧便携安装迁移前先退出旧 Relay；已配置旧服务可在服务端界面使用“接管旧服务”。
 - **macOS Apple Silicon**：打开 DMG，将 `Relay Server.app` / `Relay Client.app` 拷贝到应用目录后运行。当前安装包要求 **macOS 27 或以上**，不支持 Intel Mac；具体要求以所选 Release 为准。

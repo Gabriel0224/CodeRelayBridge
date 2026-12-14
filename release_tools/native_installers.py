@@ -47,6 +47,11 @@ def build_windows(payload, output, role, edition, version, compiler=None):
         raise FileExistsError('Refusing to overwrite an existing installer')
     script = Path(__file__).with_name('windows-installer.iss')
     command = [str(compiler), '/Qp', '/DSource=' + str(payload), '/DProduct=' + product, '/DRole=' + role, '/DEdition=' + edition, '/DVersion=' + version, '/DOutput=' + str(output), '/DOutputName=' + target.stem, '/DBackupReserve=' + str(max(256 * 1024 ** 2, 2 * sum((p.stat().st_size for p in (payload / product).rglob('*') if p.is_file())))), str(script)]
+    from desktop_client.windows_runtime import load_policy
+    from release_tools.windows_runtime import inno_definitions
+    runtime_policy = load_policy(payload / product)
+    if runtime_policy:
+        command[-1:-1] = inno_definitions(runtime_policy)
     compiled = subprocess.run(command, capture_output=True, timeout=300, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     if compiled.returncode:
         raise RuntimeError('Inno Setup compilation failed: ' + (compiled.stdout + compiled.stderr).decode('utf-8', errors='replace')[-5000:])
@@ -55,16 +60,23 @@ def build_windows(payload, output, role, edition, version, compiler=None):
     return target
 
 def automatic_update_artifact(record):
-    """Windows updates use the verified ZIP payload; Setup remains the manual installer.
+    """Select a native prerequisite check for centrally serviced Windows builds.
 
-    Older clients already validate and transactionally install these archives.
-    They need not execute an installer just to obtain application files.
+    Legacy packages retain their verified ZIP contract. Native extraction never
+    installs system dependencies, so old updaters also fail before replacement
+    when a required Microsoft runtime is unavailable.
     """
     selected = record
     if record.get('platform') == 'Windows-x64':
-        selected = record.get('legacyUpdate', {})
+        if record.get('runtimePrerequisite') is not None:
+            from desktop_client.windows_runtime import validate_policy
+            validate_policy(record['runtimePrerequisite'])
+            if not record.get('file', '').endswith('-Windows-x64-Setup.exe'):
+                raise ValueError('Central runtime packages require their native Windows installer')
+        else:
+            selected = record.get('legacyUpdate', {})
         installer = record.get('file', '')
-        if not installer.endswith('-Windows-x64-Setup.exe') or selected.get('file') != installer.removesuffix('-Setup.exe') + '.zip':
+        if selected is not record and (not installer.endswith('-Windows-x64-Setup.exe') or selected.get('file') != installer.removesuffix('-Setup.exe') + '.zip'):
             raise ValueError('Windows automatic updates require their matching complete ZIP payload')
     result = {key: selected.get(key) for key in ('file', 'bytes', 'sha256')}
     if not isinstance(result['file'], str) or not result['file'] or type(result['bytes']) is not int or (result['bytes'] <= 0) or (not isinstance(result['sha256'], str)) or (len(result['sha256']) != 64) or any((c not in '0123456789abcdef' for c in result['sha256'])):

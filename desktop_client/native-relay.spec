@@ -1,4 +1,5 @@
 import os
+import json
 from pathlib import Path
 import sys
 repo = Path(SPECPATH).parent
@@ -55,6 +56,11 @@ if any((item[0].startswith(('tests.', 'desktop_client.test_', 'desktop_server.te
     raise RuntimeError('Development tests must never enter the native package')
 if sys.platform == 'win32':
     a.binaries = [item for item in a.binaries if Path(item[0]).name.lower() not in {'icuuc.dll', 'icudt78.dll', 'ucrtbase.dll'}]
+    from release_tools.windows_runtime import collect_policy
+    a.binaries, runtime_policy = collect_policy(a.binaries)
+    runtime_file = work / 'windows-runtime.json'
+    runtime_file.write_text(json.dumps(runtime_policy, indent=2), encoding='utf-8')
+    a.datas.append(('windows-runtime.json', str(runtime_file), 'DATA'))
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=product, console=False, upx=False, codesign_identity=None, entitlements_file=None, argv_emulation=False)
 coll = COLLECT(exe, a.binaries, a.datas, name=product, strip=False, upx=False)

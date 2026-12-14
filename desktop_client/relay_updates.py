@@ -526,6 +526,9 @@ class ReleaseUpdater:
                 status('extract')
             candidate = extract_package(archive, work, self.role)
             validate_identity(candidate, self.role, self.edition)
+            if sys.platform == 'win32':
+                from desktop_client.windows_runtime import require_for_package
+                require_for_package(candidate)
             checkpoint()
             if status:
                 status('ready')

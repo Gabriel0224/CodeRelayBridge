@@ -32,6 +32,18 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [CustomMessages]
+#ifdef VCNames
+english.RuntimeDownload=Download Microsoft C++ Runtime
+chinesesimp.RuntimeDownload=下载微软 C++ 运行库
+english.RuntimeDescription=Setup checks existing system libraries first. Missing prerequisites come directly from Microsoft.
+chinesesimp.RuntimeDescription=先检查已有系统运行库；缺失的依赖直接从微软下载。
+english.RuntimeRequired=Microsoft C++ Runtime {#VCVersion} or later is required. Run the Windows installer interactively to set it up, then retry. The existing Relay application has not been changed.
+chinesesimp.RuntimeRequired=需要微软 C++ 运行库 {#VCVersion} 或更新版本。请交互运行 Windows 安装器补齐后重试；现有 Relay 程序尚未改变。
+english.RuntimeSetupFailed=Microsoft runtime setup did not complete. Existing Relay files were not replaced.
+chinesesimp.RuntimeSetupFailed=微软运行库安装未完成；现有 Relay 程序文件尚未替换。
+english.RuntimeRestart=Microsoft runtime setup needs a normal Windows restart before continuing. Existing Relay files were not replaced.
+chinesesimp.RuntimeRestart=微软运行库需要正常重启 Windows 后再继续；现有 Relay 程序文件尚未替换。
+#endif
 english.LaunchCRB=Launch CodeRelayBridge
 chinesesimp.LaunchCRB=启动 CodeRelayBridge
 english.QuitRelay=Please quit this Relay application and stop its Relay service, then retry. Do not close Codex or DeepSeek. Existing configuration has not been changed.
@@ -72,6 +84,9 @@ Type: filesandordirs; Name: "{app}\*"; Check: not PayloadOnly
 
 [Code]
 var Extraction, PreviousPayload, SelectedDirectory: String; BackupMoved, InstallCommitted: Boolean;
+#ifdef VCNames
+    RuntimeDownloadPage: TDownloadWizardPage;
+#endif
 
 function LaunchArguments(Param: String): String;
 begin
@@ -120,6 +135,56 @@ function PayloadOnly: Boolean;
 begin
   Result := ExpandConstant('{param:CRBEXTRACT|}') <> '';
 end;
+
+#ifdef VCNames
+function CentralRuntimeReady: Boolean;
+var Names, Name: String; Split: Integer; MS, LS: Cardinal;
+begin
+  Result := False;
+  Names := '{#VCNames}';
+  while Names <> '' do begin
+    Split := Pos(';', Names);
+    if Split = 0 then begin Name := Names; Names := ''; end
+    else begin Name := Copy(Names, 1, Split - 1); Delete(Names, 1, Split); end;
+    if not GetVersionNumbers(ExpandConstant('{sysnative}\') + Name, MS, LS) then Exit;
+    if (MS < {#VCVersionMS}) or ((MS = {#VCVersionMS}) and (LS < {#VCVersionLS})) then Exit;
+  end;
+  Result := True;
+end;
+
+procedure InitializeWizard;
+begin
+  RuntimeDownloadPage := CreateDownloadPage(CustomMessage('RuntimeDownload'), CustomMessage('RuntimeDescription'), nil);
+  RuntimeDownloadPage.ShowBaseNameInsteadOfUrl := True;
+end;
+
+function EnsureCentralRuntime: String;
+var Code: Integer; FileName: String;
+begin
+  Result := '';
+  if CentralRuntimeReady then Exit;
+  { Extraction and silent automation must never install system prerequisites.
+    An interactive native installation is the explicit dependency setup path. }
+  if PayloadOnly or WizardSilent then begin Result := CustomMessage('RuntimeRequired'); Exit; end;
+  try
+    RuntimeDownloadPage.Clear;
+    RuntimeDownloadPage.Add('{#VCRedistURL}', 'vc_redist.x64.exe', '{#VCRedistSHA}');
+    RuntimeDownloadPage.Show;
+    try RuntimeDownloadPage.Download;
+    finally RuntimeDownloadPage.Hide; end;
+    FileName := ExpandConstant('{tmp}\vc_redist.x64.exe');
+    { Microsoft owns the license, elevation and installation UI. Never request
+      a reboot or silently close the user's running applications. }
+    if not ShellExec('open', FileName, '/install /norestart', ExpandConstant('{tmp}'), SW_SHOWNORMAL, ewWaitUntilTerminated, Code) then begin
+      Result := CustomMessage('RuntimeSetupFailed') + ' (' + IntToStr(Code) + ')'; Exit;
+    end;
+    if not CentralRuntimeReady then begin
+      if Code = 3010 then Result := CustomMessage('RuntimeRestart')
+      else Result := CustomMessage('RuntimeSetupFailed') + ' (' + IntToStr(Code) + ')';
+    end;
+  except Result := CustomMessage('RuntimeSetupFailed') + ': ' + GetExceptionMessage; end;
+end;
+#endif
 
 function NormalDirectory: String;
 begin
@@ -231,6 +296,9 @@ begin
   if PayloadOnly then begin
     if CompareText(Path, RemoveBackslashUnlessRoot(InstallDirectory(''))) <> 0 then
       Result := CustomMessage('UnsafePath');
+#ifdef VCNames
+    if Result = '' then Result := EnsureCentralRuntime;
+#endif
     Exit;
   end;
   StateRoot := ExtractFileDir(NormalDirectory);
@@ -254,6 +322,10 @@ begin
   if RunningRelay(Path + '\{#Product}.exe') then
     Result := CustomMessage('QuitRelay');
   if Result <> '' then Exit;
+#ifdef VCNames
+  Result := EnsureCentralRuntime;
+  if Result <> '' then Exit;
+#endif
   SelectedDirectory := Path;
   if (PreviousPayload = '') and DirExists(Path) and not EmptyDirectory(Path) then begin
     { A sibling stays on the same volume even with a custom installation path.

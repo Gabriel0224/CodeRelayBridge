@@ -95,7 +95,12 @@ def windows(output, client_only=False):
         shutil.copytree(source, stage / product)
         from release_tools.native_installers import windows_uninstaller
         windows_uninstaller(stage / product)
-        deps = {'platform': 'Windows', 'architecture': 'x64', 'minimumOS': 'Windows 10 22H2', 'pythonBundled': True, 'qtBundled': True, 'visualCppRuntimeBundled': True, 'systemPythonRequired': False, 'buildRuntimeVersions': notices(stage)}
+        deps = {'platform': 'Windows', 'architecture': 'x64', 'minimumOS': 'Windows 10 22H2', 'pythonBundled': True, 'qtBundled': True, 'visualCppRuntimeBundled': False, 'systemPythonRequired': False, 'buildRuntimeVersions': notices(stage)}
+        from desktop_client.windows_runtime import load_policy, require_for_package
+        runtime_policy = load_policy(stage / product)
+        assert runtime_policy is not None, 'Windows package runtime policy is required'
+        deps['visualCppRuntime'] = runtime_policy
+        require_for_package(stage / product)
         if role == 'client':
             manifest = json.loads((source / '_internal/relay_bridge_bundle/manifest.json').read_text(encoding='utf-8'))
             deps['bridgeSourceHashes'] = bridge_hashes(manifest, edition)
@@ -137,7 +142,7 @@ def windows(output, client_only=False):
         validate_identity(extracted, role, edition)
         assert tree_hashes(extracted) == tree_hashes(stage / product), 'Installer changed the verified native payload'
         checks.append({'check': 'native-installer-extraction', 'passed': True})
-        item = {'version': VERSION, 'platform': 'Windows-x64', 'role': role, 'edition': edition, 'editionLabel': LABELS[edition], 'file': archive.name, 'bytes': archive.stat().st_size, 'sha256': sha256(archive), 'checks': checks, 'legacyUpdate': compatibility, 'bridgeSourceHashes': deps.get('bridgeSourceHashes', {})}
+        item = {'version': VERSION, 'platform': 'Windows-x64', 'role': role, 'edition': edition, 'editionLabel': LABELS[edition], 'file': archive.name, 'bytes': archive.stat().st_size, 'sha256': sha256(archive), 'checks': checks, 'legacyUpdate': compatibility, 'runtimePrerequisite': runtime_policy, 'bridgeSourceHashes': deps.get('bridgeSourceHashes', {})}
         from release_tools.native_installers import automatic_update_artifact
         item['automaticUpdate'] = automatic_update_artifact(item)
         results.append(item)

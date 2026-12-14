@@ -40,6 +40,9 @@ class NativeAPI:
     def __init__(self, bridge):
         self.bridge = bridge
         self.c = bridge.c
+        if self.c.state.get('store_1209') is True:
+            self._store_1209_helpers()
+            return
         self.c.eval((Path(__file__).parent / 'native_module.js').read_text(encoding='utf-8'))
         self.module_sha256 = hashlib.sha256(self.c.eval('__crbRequire.m["mcZ1"].toString()').encode()).hexdigest()
         helpers = {'2d97edbdb9589029f11f5bb2e8ee1b98caf9c06e06dc3fb0bd830528d43f2910': {}, 'cf00a467ce483074203b65fc7fd69239ad92be99a1708d96e03deb83e703f027': {'t4': 't3'}}
@@ -53,6 +56,21 @@ class NativeAPI:
             self.c.eval('(()=>{const move=__crbNative_t4;globalThis.__crbNative_t4=(s,a)=>move(s,s.get(__crbRequire("r4QU").W),a);return true})()')
         self.c.eval('globalThis.__crbNativeHelperSHA=' + json.dumps(self.module_sha256) + ';globalThis.__crbNativeHelperABI=2;true')
 
+    def _store_1209_helpers(self):
+        from .store_1209 import NATIVE_HASH
+        self.c.eval('Promise.all([992177,802355].map(i=>__crbRequire.e(i))).then(()=>true)')
+        source = self.c.eval('Function.prototype.toString.call(__crbRequire.m["M2Hp"])')
+        self.module_sha256 = hashlib.sha256(source.encode()).hexdigest()
+        if self.module_sha256 != NATIVE_HASH:
+            raise RuntimeError('Unexpected 26.1209 native module')
+        names = {'tL': 'tH', 'tv': 'tP', 't4': 'ro', 'e8': 'ts', 't8': 'rs'}
+        if self.c.eval('globalThis.__crbNativeHelperSHA===' + json.dumps(NATIVE_HASH) + '&&globalThis.__crbNativeHelperABI===3&&' + json.dumps(list(names)) + '.every(n=>typeof globalThis["__crbNative_"+n]==="function")'):
+            return
+        for name, local in names.items():
+            capture_function(self.c, '__crbRequire("M2Hp").executeDynamicToolCallRequest', local, '__crbNative_' + name)
+        self.c.eval('(()=>{const move=__crbNative_t4;globalThis.__crbNative_t4=(s,a)=>move(s,s.get(__crbRequire("r4QU").W),a);return true})()')
+        self.c.eval('globalThis.__crbNativeHelperSHA=' + json.dumps(NATIVE_HASH) + ';globalThis.__crbNativeHelperABI=3;true')
+
     def helper(self, name, *args, scope_first=False, scope_object=False):
         if name not in ('tL', 'tv', 'tq', 't4', 'e8', 't8'):
             raise ValueError('Unknown native helper')
@@ -65,7 +83,7 @@ class NativeAPI:
         return self.c.eval('(()=>{' + prefix + 'return __crbNative_' + name + '(...a)})()')
 
     def projects(self):
-        self.c.eval('__crbAccessScope.query.snapshot(__crbRequire("Wbxh").Mo,__crbRequire("DBCl").Q2Y.LOCAL_PROJECTS).fetch().then(()=>true)')
+        self.c.eval('__crbAccessScope.query.snapshot(__crbRequire("Wbxh").Mo,__crbRequire(globalThis.__crbNativeHelperABI===3?"meUz":"DBCl").Q2Y.LOCAL_PROJECTS).fetch().then(()=>true)')
         return {'schemaVersion': 2, 'projects': self.helper('tv', scope_first=True)}
 
     def sidebar(self):
@@ -73,7 +91,7 @@ class NativeAPI:
         return self.helper('tL', {'limit': 1}, scope_object=True)
 
     def memberships(self):
-        return self.c.eval('(()=>{const r=__crbRequire,s=__crbAccessScope,k=r("DBCl").Q2Y;\n        return {assignments:r("Wbxh").F6(s.get,k.THREAD_PROJECT_ASSIGNMENTS)??{},\n          projectless:r("Wbxh").F6(s.get,k.PROJECTLESS_THREAD_IDS)??[],\n          groups:s.get(r("s6B0").VU).groups.map(g=>({id:g.projectId,keys:g.threadKeys}))};})()')
+        return self.c.eval('(()=>{const r=__crbRequire,s=__crbAccessScope,k=r(globalThis.__crbNativeHelperABI===3?"meUz":"DBCl").Q2Y;\n        return {assignments:r("Wbxh").F6(s.get,k.THREAD_PROJECT_ASSIGNMENTS)??{},\n          projectless:r("Wbxh").F6(s.get,k.PROJECTLESS_THREAD_IDS)??[],\n          groups:s.get(r(globalThis.__crbNativeHelperABI===3?"tCrR":"s6B0").VU).groups.map(g=>({id:g.projectId,keys:g.threadKeys}))};})()')
 
     def chat_action(self, operation, args):
         exports = {'archive': 'FW', 'rename': 'pR', 'read': 'o7', 'pin': 'HT'}
@@ -87,7 +105,7 @@ class NativeAPI:
         return self.c.eval('(async()=>{' + script.replace('ID', json.dumps(project_id)) + '})()')
 
     def move_project(self, tid, project_id):
-        script = 'const r=__crbRequire,s=__crbAccessScope,id=TID,pid=PID,key=r("d6Ff").z3(id);\n        await __crbManager.hydrateBackgroundThreads([id],{includeTurns:false});\n        const account=s.get(r("SPnB").chatGptAuthenticatedAccountId$),check=()=>{if(s.get(r("SPnB").chatGptAuthenticatedAccountId$)!==account)throw Error("账号已改变");};\n        const [item]=r("N42N").xn(s.get,[key]),task=s.get(r("r6TF").hQ,key);\n        if(!item||item.task.kind!=="local"||task?.kind!=="local"||item.task.summary?.hostId!=="local")throw Error("原 App 尚未读到本机对话");\n        const groups=s.get(r("s6B0").VU).groups,source=groups.find(g=>g.threadKeys.includes(key));\n        if(pid&&!groups.some(g=>g.projectId===pid))throw Error("目标项目已变化");\n        const custom=s.get(r("jFzS").QV).find(g=>g.itemKeys.includes(r("FHI1").h8(key)));\n        let from=source?"project:"+source.projectId:"chats";\n        if(custom)from="custom:"+custom.id;if(item.isPinned)from="pinned";\n        if(!source&&!custom&&!item.isPinned&&task.workspaceKind!=="projectless")throw Error("无法确认原项目归属");\n        const placement={threadId:id,sourceContainerId:from,targetContainerId:pid?"project:"+pid:"chats",beforeThreadId:null,useDefaultOrder:true};\n        let failed=false;const context={allProjectGroups:groups,allSidebarItems:[item],\n          worktreesSegment:s.get(r("ndjw").lE,undefined).data?.worktreesSegment,onPlacementError:()=>{failed=true}};\n        const confirmation=r("ZgUq").oI(s,placement,context);\n        if(confirmation)throw Error("原 App 要求额外确认："+JSON.stringify(confirmation));\n        check();const applied=await r("ZgUq").a(s,placement,context);check();\n        if(!applied||failed)throw Error("原 App 未确认项目移动，请刷新核对");return {threadId:id,projectId:pid};'
+        script = 'const r=__crbRequire,s=__crbAccessScope,id=TID,pid=PID,key=r("d6Ff").z3(id);\n        await __crbManager.hydrateBackgroundThreads([id],{includeTurns:false});\n        const account=s.get(r("SPnB").chatGptAuthenticatedAccountId$),check=()=>{if(s.get(r("SPnB").chatGptAuthenticatedAccountId$)!==account)throw Error("账号已改变");};\n        const [item]=r("N42N").xn(s.get,[key]),task=s.get(r("r6TF").hQ,key);\n        if(!item||item.task.kind!=="local"||task?.kind!=="local"||item.task.summary?.hostId!=="local")throw Error("原 App 尚未读到本机对话");\n        const groups=s.get(r(globalThis.__crbNativeHelperABI===3?"tCrR":"s6B0").VU).groups,source=groups.find(g=>g.threadKeys.includes(key));\n        if(pid&&!groups.some(g=>g.projectId===pid))throw Error("目标项目已变化");\n        const custom=s.get(r("jFzS").QV).find(g=>g.itemKeys.includes(r("FHI1").h8(key)));\n        let from=source?"project:"+source.projectId:"chats";\n        if(custom)from="custom:"+custom.id;if(item.isPinned)from="pinned";\n        if(!source&&!custom&&!item.isPinned&&task.workspaceKind!=="projectless")throw Error("无法确认原项目归属");\n        const placement={threadId:id,sourceContainerId:from,targetContainerId:pid?"project:"+pid:"chats",beforeThreadId:null,useDefaultOrder:true};\n        let failed=false;const context={allProjectGroups:groups,allSidebarItems:[item],\n          worktreesSegment:s.get(r("ndjw").lE,undefined).data?.worktreesSegment,onPlacementError:()=>{failed=true}};\n        const confirmation=r("ZgUq").oI(s,placement,context);\n        if(confirmation)throw Error("原 App 要求额外确认："+JSON.stringify(confirmation));\n        check();const applied=await r("ZgUq").a(s,placement,context);check();\n        if(!applied||failed)throw Error("原 App 未确认项目移动，请刷新核对");return {threadId:id,projectId:pid};'
         return self.c.eval('(async()=>{' + script.replace('TID', json.dumps(tid)).replace('PID', json.dumps(project_id)) + '})()')
 
     def automation(self, args):
@@ -174,7 +192,7 @@ class NativeAPI:
         return {'threadId': actual, 'clientThreadId': client_id, 'pending': not bool(actual)}
 
     def preferences(self, args):
-        script = 'const r=__crbRequire,s=__crbAccessScope,a=r("IhEn").xy.parse(ARGS),\n            account=s.get(r("SPnB").chatGptAuthenticatedAccountId$);\n        if(s.get(r("eFn4").VJ).status!=="allowed")throw Error("当前账号没有提供 Codex 侧栏设置");\n        if(a.grouping?.surface&&a.grouping.surface!=="codex")throw Error("仅支持 Codex 侧栏");\n        if(a.grouping?.mode==="connection"&&!r("TkZM").FQ(s.get,{mode:s.get(r("DZgh").dW,"codex"),sidebarMode:"codex"}))\n            throw Error("当前没有可分组的远程连接");\n        if(a.grouping?.mode==="folder"&&!s.get(r("OM3m").Op))throw Error("原 App 未提供文件夹分组");\n        if(a.sorting?.chats&&a.sorting?.projects&&a.sorting.chats!==a.sorting.projects)\n            throw Error("项目和普通对话共用排序设置");\n        const sorting=a.sorting?.chats??a.sorting?.projects;\n        if(sorting){if(!s.get(r("pSzu").by).initialized)r("DZgh").FH(s);r("v8tC").R2(s,"codex",sorting);}\n        if(a.sorting?.pinned)r("EDyN").qO(s,a.sorting.pinned);\n        if(a.grouping)r("DZgh").Q3(s,"codex",a.grouping.mode);\n        if(s.get(r("SPnB").chatGptAuthenticatedAccountId$)!==account)throw Error("账号已改变，请刷新");\n        return __crbNative_e8(s,"codex");'
+        script = 'const r=__crbRequire,s=__crbAccessScope,a=r("IhEn").xy.parse(ARGS),\n            account=s.get(r("SPnB").chatGptAuthenticatedAccountId$);\n        if(s.get(r(globalThis.__crbNativeHelperABI===3?"OFP1":"eFn4").VJ).status!=="allowed")throw Error("当前账号没有提供 Codex 侧栏设置");\n        if(a.grouping?.surface&&a.grouping.surface!=="codex")throw Error("仅支持 Codex 侧栏");\n        if(a.grouping?.mode==="connection"&&!r("TkZM").FQ(s.get,{mode:s.get(r("DZgh").dW,"codex"),sidebarMode:"codex"}))\n            throw Error("当前没有可分组的远程连接");\n        if(a.grouping?.mode==="folder"&&!s.get(r("OM3m").Op))throw Error("原 App 未提供文件夹分组");\n        if(a.sorting?.chats&&a.sorting?.projects&&a.sorting.chats!==a.sorting.projects)\n            throw Error("项目和普通对话共用排序设置");\n        const sorting=a.sorting?.chats??a.sorting?.projects;\n        if(sorting){if(!s.get(r("pSzu").by).initialized)r("DZgh").FH(s);r("v8tC").R2(s,"codex",sorting);}\n        if(a.sorting?.pinned)r("EDyN").qO(s,a.sorting.pinned);\n        if(a.grouping)r("DZgh").Q3(s,"codex",a.grouping.mode);\n        if(s.get(r("SPnB").chatGptAuthenticatedAccountId$)!==account)throw Error("账号已改变，请刷新");\n        return __crbNative_e8(s,"codex");'
         return self.c.eval('(()=>{' + script.replace('ARGS', json.dumps(args)) + '})()')
 
     def reorder_projects(self, ids):
@@ -208,7 +226,7 @@ class NativeAPI:
         return self.c.eval('(async()=>{' + script.replace('IDS', json.dumps(ids)).replace('AFTER', json.dumps(after)).replace('BEFORE', json.dumps(before)) + '})()')
 
     def sections_enabled(self):
-        return self.c.eval('__crbAccessScope.get(__crbRequire("eFn4").VJ).status==="allowed"') is True
+        return self.c.eval('__crbAccessScope.get(__crbRequire(globalThis.__crbNativeHelperABI===3?"OFP1":"eFn4").VJ).status==="allowed"') is True
 
     def new_thread(self, payload, command_id):
         prompt = payload.get('prompt')

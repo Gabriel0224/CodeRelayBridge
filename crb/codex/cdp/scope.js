@@ -9,7 +9,7 @@ async function findScopeChain({force = false} = {}) {
       if (value.size > 256) return -1;
       nodes = [...Map.prototype.values.call(value)];
     } catch { return -1; }
-    const signals = nodes.filter(node => node && typeof node === 'object' && own(node, 'familyBindings') && own(node, 'store'));
+    const signals = nodes.filter(node => node && typeof node === 'object' && own(node, 'familyBindings') && (own(node, 'store') || (own(node, 'graph') && own(node, 'signalBindings'))));
     if (!signals.length) return -1;
     return signals.length * 10 + value.size + (signals.some(node => own(node, 'queryClient')) ? 100 : 0);
   };

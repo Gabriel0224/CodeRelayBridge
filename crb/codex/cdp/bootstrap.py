@@ -3,8 +3,10 @@ ROOT = Path(__file__).resolve().parent
 import json, uuid
 
 def initialize(c):
+    from . import store_1209
+    current = store_1209.select(c)
     ready = c.eval("(()=>{const m=globalThis.__crbManager,s=globalThis.__crbAccessScope,r=globalThis.__crbRequire;return typeof r==='function'&&!!r.e&&!!r.m&&typeof s?.get==='function'&&typeof s?.set==='function'&&['sendRequest','getConversation','getCachedThreadSearchSnapshot'].every(k=>typeof m?.[k]==='function')})()")
-    if ready:
+    if ready and (not current or c.eval('globalThis.__crbBridgeLayout==="windows-store-26.1209"') is True):
         return True
 
     def props(oid):
@@ -32,6 +34,11 @@ def initialize(c):
                 pass
         raise RuntimeError('Cannot locate verified closure ' + name)
     c.eval('(async()=>{' + (ROOT / 'scope.js').read_text(encoding='utf-8') + ';globalThis.__crbEvalScope=await findScopeChain();return true})()')
+    if current:
+        store_1209.bind(c)
+        closure('__crbRequire("X6Vn").Oo', 's', 'this.resolve', '__crbModalSignal')
+        c.eval((ROOT / 'navigate_probe.js').read_text(encoding='utf-8'))
+        return True
     c.eval((ROOT / 'find_loader.js').read_text(encoding='utf-8'))
     if not c.eval('typeof globalThis.__crbRequire==="function"&&!!__crbRequire.e&&!!__crbRequire.m'):
         count = c.eval('__crbLoaderCandidates.length')

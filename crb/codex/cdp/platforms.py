@@ -7,9 +7,25 @@ import subprocess
 import sys
 import psutil
 
+def _windows_profile(path):
+    normal = Path(os.environ['APPDATA']) / 'Codex/web/Codex'
+    if path != normal or (normal / 'DevToolsActivePort').is_file():
+        return path
+    local = os.environ.get('LOCALAPPDATA')
+    if not local:
+        return path
+    real = Path(local) / 'Packages' / 'OpenAI.Codex_2p2nqsd0c76g0' / 'LocalCache/Roaming/Codex/web/Codex'
+    if (real / 'DevToolsActivePort').is_file():
+        return real
+    return path
+
+def _profile_arg(value):
+    path = Path(value).expanduser()
+    return (_windows_profile(path) if sys.platform == 'win32' else path).resolve()
+
 def default_profile():
     if sys.platform == 'win32':
-        return Path(os.environ['APPDATA']) / 'Codex/web/Codex'
+        return _windows_profile(Path(os.environ['APPDATA']) / 'Codex/web/Codex')
     if sys.platform == 'darwin':
         return Path.home() / 'Library/Application Support/Codex'
     return Path.home() / '.config/Codex'
@@ -61,13 +77,13 @@ def marker_owned_by_user(marker):
 def process_profiles(process, args):
     explicit = [a.split('=', 1)[1] for a in args if a.startswith('--user-data-dir=')]
     if explicit:
-        return {Path(p).expanduser().resolve() for p in explicit}
+        return {_profile_arg(p) for p in explicit}
     candidates = set()
     for child in process.children(recursive=True):
         try:
             if sys.platform == 'win32' and child.username().casefold() != psutil.Process().username().casefold():
                 continue
-            candidates.update((Path(a.split('=', 1)[1]).expanduser().resolve() for a in child.cmdline() if a.startswith('--user-data-dir=')))
+            candidates.update((_profile_arg(a.split('=', 1)[1]) for a in child.cmdline() if a.startswith('--user-data-dir=')))
         except (psutil.Error, OSError):
             pass
     return candidates or {default_profile().resolve()}
