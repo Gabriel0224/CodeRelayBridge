@@ -13,7 +13,8 @@ from desktop_client import VERSION
 
 class RemoteClientControl:
 
-    def __init__(self, owner):
+    def __init__(self, owner, key=None):
+        self.key = key
         self.owner = dict(owner)
         self.lock = threading.Lock()
         self.pending = None
@@ -44,8 +45,10 @@ class RemoteClientControl:
             local_access.decorate_payload(data)
         capabilities = data.setdefault('capabilities', {})
         capabilities['clientControl'] = {'protocol': 1, 'restartClient': True, 'launchApp': True, 'startBridge': True, 'controlOnly': data.get('desktopConnected') is False, 'ownerPID': self.owner['pid'], 'ownerCreated': self.owner['created'], 'workerPID': os.getpid(), 'version': VERSION}
+        if self.key == 'codex':
+            capabilities['clientControl']['restartCodex'] = True
         if isinstance(capabilities.get('actions'), list):
-            capabilities['actions'] = sorted(set(capabilities['actions']) | {'restart_client', 'start_app', 'start_bridge'})
+            capabilities['actions'] = sorted(set(capabilities['actions']) | {'restart_client', 'start_app', 'start_bridge'} | ({'restart_codex'} if self.key == 'codex' else set()))
         with self.lock:
             cid = self.pending
         result = data.get('results', {}).get(cid)

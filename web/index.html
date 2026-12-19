@@ -576,9 +576,19 @@
 
 <dialog id="codexUpdatesDialog" class="simple-dialog">
   <section>
-    <div class="software-dialog-header"><h2>Codex App 更新</h2><button id="codexUpdatesClose" class="quiet" type="button" aria-label="关闭软件更新">×</button></div>
+    <div class="software-dialog-header"><h2>Codex 启动与更新</h2><button id="codexUpdatesClose" class="quiet" type="button" aria-label="关闭软件更新">×</button></div>
     <div id="codexUpdatesNotice" class="software-notice" role="status" hidden></div>
     <div id="codexUpdatesError" class="software-error" role="alert" hidden></div>
+    <div class="software-update" id="codexLaunchCard">
+      <div class="software-update-info">
+        <strong id="codexLaunchHost"></strong>
+        <span id="codexLaunchHint"></span>
+      </div>
+      <div class="software-update-actions">
+        <button id="codexLaunch" type="button">带参数启动 Codex</button>
+        <button id="codexRestart" class="secondary" type="button">带参数重启 Codex</button>
+      </div>
+    </div>
     <div id="codexUpdatesBody"><div id="codexUpdateCard" class="software-update" aria-live="polite">
         <div class="software-update-info">
           <strong id="codexUpdateStatus">尚未检测 Codex App 更新</strong>

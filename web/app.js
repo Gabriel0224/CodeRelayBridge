@@ -1996,7 +1996,50 @@ function setSoftwareNotice(message = '', warning = false, hostId = currentHost()
 
 
 
+async function manageCodexApp(restart) {
+  const host = currentHost();
+  if (!host?.online || softwareBusyHosts.has(host.id) ||
+      $(restart ? 'codexRestart' : 'codexLaunch').disabled) return;
+  if (restart && !window.confirm(host.label + ' · ' +
+      uiText('重启可能中断正在运行的任务。确认重启 Codex？'))) return;
+  softwareBusyHosts.add(host.id);
+  setSoftwareError('', host.id);
+  setSoftwareNotice(restart ? '正在带参数重启 Codex…' : '正在带参数启动 Codex…', false, host.id);
+  try {
+    await issueCommand(restart ? 'restart_codex' : 'start_app', {host: host.id});
+    setSoftwareNotice('正在检查 Codex 连接…', false, host.id);
+    const deadline = Date.now() + 40000;
+    while (Date.now() < deadline) {
+      await refresh();
+      const live = catalog.find(row => row.id === host.id);
+      const control = live?.capabilities?.clientControl;
+      if (live?.online && live.desktopConnected && !control?.controlOnly &&
+          (!restart || !host.capabilities?.clientControl?.workerPID ||
+           control?.workerPID !== host.capabilities.clientControl.workerPID)) {
+        setSoftwareNotice('Codex 已连接。', false, host.id);
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    setSoftwareNotice('暂未连接。若 Codex 已在运行，请在任务结束后选择带参数重启。', true, host.id);
+  } catch (error) {
+    setSoftwareNotice('', false, host.id);
+    setSoftwareError(error.message, host.id);
+  } finally {
+    softwareBusyHosts.delete(host.id);
+    if (currentHost()?.id === host.id) renderCodexUpdates();
+  }
+}
+
 function renderCodexUpdates(host = currentHost()) {
+  const control = host?.capabilities?.clientControl;
+  const unavailable = !host?.online || softwareHostBusy(host?.id);
+  $('codexLaunchHost').textContent = host?.label || '';
+  $('codexLaunchHint').textContent = !control?.restartCodex ?
+    '带参数重启需要目标电脑的 CRB 客户端升级至 0.6.121 或更高版本。' :
+    '启动时仅允许本机连接。若 Codex 已打开且未连接，请选择重启。';
+  $('codexLaunch').disabled = unavailable || !control?.launchApp || Boolean(host?.desktopConnected);
+  $('codexRestart').disabled = unavailable || !control?.restartCodex;
   const notice = softwareNotices.get(host?.id);
   $('codexUpdatesNotice').textContent = notice?.message || '';
   $('codexUpdatesNotice').hidden = !notice?.message;
@@ -8423,6 +8466,8 @@ $('trafficReset').onclick = async () => {
 };
 ;
 ;
+$('codexLaunch').onclick = () => manageCodexApp(false);
+$('codexRestart').onclick = () => manageCodexApp(true);
 $('codexUpdatesToggle').onclick = () => {
   if ($('codexUpdatesToggle').hidden) return;
   $('codexUpdatesBody').append($('codexUpdateCard'));

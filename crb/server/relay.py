@@ -834,6 +834,8 @@ class Relay:
             if not h or time.time() - h['seen'] >= HOST_ONLINE_TTL:
                 raise ValueError('目标设备当前离线')
             capabilities = h.get('capabilities', {})
+            if action == 'restart_codex' and (h.get('applicationId', 'codex') != 'codex' or (capabilities.get('clientControl') or {}).get('restartCodex') is not True):
+                raise ValueError('请先升级目标电脑的 CRB 客户端。')
             if 'actions' in capabilities and action not in capabilities['actions']:
                 if (capabilities.get('clientControl') or {}).get('controlOnly') is True:
                     raise ValueError('目标客户端的应用桥接已断开；请检查目标机原 App，并在客户端点击“启动桥接”重新连接')
@@ -1390,7 +1392,7 @@ def handler_factory(app):
                 if self.path == '/api/command':
                     data = self.body()
                     action = data.get('action')
-                    valid_actions = {'watch', 'mark_read', 'send', 'steer', 'stop_turn', 'continue_turn', 'edit_last_user_turn', 'edit_user_turn', 'archive', 'unarchive', 'project_create', 'project_rename', 'project_delete', 'move_project', 'update_settings', 'update_permissions', 'new_thread', 'fetch_asset', 'load_older', 'attach_thread', 'rename_thread', 'fork_thread', 'upload_asset_chunk', 'attach_local_file', 'file_read_text', 'file_write_text', 'software_check', 'queue_edit', 'queue_delete', 'queue_send_now', 'queue_reorder', 'queue_resume', 'resolve_request', 'answer_choice', 'question_control', 'native_read', 'native_action', 'restart_client', 'start_app', 'start_bridge'}
+                    valid_actions = {'watch', 'mark_read', 'send', 'steer', 'stop_turn', 'continue_turn', 'edit_last_user_turn', 'edit_user_turn', 'archive', 'unarchive', 'project_create', 'project_rename', 'project_delete', 'move_project', 'update_settings', 'update_permissions', 'new_thread', 'fetch_asset', 'load_older', 'attach_thread', 'rename_thread', 'fork_thread', 'upload_asset_chunk', 'attach_local_file', 'file_read_text', 'file_write_text', 'software_check', 'queue_edit', 'queue_delete', 'queue_send_now', 'queue_reorder', 'queue_resume', 'resolve_request', 'answer_choice', 'question_control', 'native_read', 'native_action', 'restart_client', 'start_app', 'start_bridge', 'restart_codex'}
                     if action not in valid_actions:
                         raise ValueError('不支持的操作')
                     if action in ('send', 'steer'):
@@ -1410,7 +1412,7 @@ def handler_factory(app):
                         if not text.strip() and (not clean_attachments):
                             raise ValueError('请输入消息或添加附件')
                         message = json.dumps({'relayMessageVersion': 1, 'text': text, 'attachments': clean_attachments}, ensure_ascii=False, separators=(',', ':')) if clean_attachments else text
-                    elif action in ('restart_client', 'start_app', 'start_bridge'):
+                    elif action in ('restart_client', 'start_app', 'start_bridge', 'restart_codex'):
                         if data.get('thread') or data.get('text') or data.get('payload'):
                             raise ValueError('客户端管理操作不接受对话或命令参数')
                         message = ''
@@ -1509,12 +1511,15 @@ def handler_factory(app):
                 now = time.time()
                 cursor = db.execute("UPDATE commands SET result=? WHERE host=? AND result IS NULL AND ((action='optional provider_action' AND created<?) OR (action IN ('client_files','client_terminal') AND created<?) OR (action NOT IN ('optional provider_action','client_files','client_terminal') AND created<?))", (expired, host, now - 150, now - 360, now - 90))
                 changed = changed or cursor.rowcount > 0
-                rows = db.execute("SELECT id,thread,action,text FROM commands WHERE host=? AND result IS NULL AND action NOT IN ('start_app','start_bridge') ORDER BY created LIMIT 16", (host,)).fetchall()
+                rows = db.execute('SELECT id,thread,action,text FROM commands WHERE host=? AND result IS NULL ORDER BY created LIMIT 16', (host,)).fetchall()
+                worker_rows = [row for row in rows if row[2] not in ('start_app', 'start_bridge', 'restart_codex')]
                 db.execute("DELETE FROM commands WHERE result IS NOT NULL AND ((action='fetch_asset' AND created<?) OR (action LIKE 'terminal_%' AND created<?) OR created<?)", (now - 3600, now - 600, now - 86400))
                 db.execute('DELETE FROM command_requests WHERE id NOT IN (SELECT id FROM commands)')
             if changed:
                 app.signal()
-            response = {'generation': app.generation, 'commands': [dict(zip(('id', 'thread', 'action', 'text'), row)) for row in rows] + secure_rows}
+            response = {'generation': app.generation, 'commands': [dict(zip(('id', 'thread', 'action', 'text'), row)) for row in worker_rows] + secure_rows}
+            if len(worker_rows) != len(rows):
+                response['appControlPending'] = True
             if catalog_base is not None:
                 response['catalogSync'] = {'protocol': 1, 'hash': catalog_base['hash']}
             if state.get('capabilities', {}).get('nativeLiveOutput') is True:
@@ -1534,8 +1539,10 @@ def handler_factory(app):
                 state = app.hosts.setdefault(host, {'views': {}, 'catalog': [], 'projects': [], 'models': []})
                 if control['controlOnly']:
                     incoming = {'label': data['label'], 'desktopConnected': False, 'applicationId': enrolled['applicationId'] if enrolled else app.cfg.get('application_nodes', {}).get(host, {}).get('applicationId', 'codex'), 'physicalHostId': enrolled['physicalHostId'] if enrolled else app.cfg.get('application_nodes', {}).get(host, {}).get('physicalHostId', host)}
-                    control = {key: control[key] for key in ('protocol', 'version', 'controlOnly', 'launchApp', 'startBridge', 'restartClient', 'retryExhausted') if key in control}
+                    control = {key: control[key] for key in ('protocol', 'version', 'controlOnly', 'launchApp', 'startBridge', 'restartClient', 'restartCodex', 'retryExhausted') if key in control}
                     caps = dict(state.get('capabilities', {}), clientControl=control, actions=['start_app', 'start_bridge', 'restart_client'], launchApp=True)
+                    if control.get('restartCodex') is True and incoming['applicationId'] == 'codex':
+                        caps['actions'].append('restart_codex')
                     incoming['capabilities'] = caps
                     changed = any((state.get(key) != value for key, value in incoming.items()))
                     changed = changed or not state.get('_online', True) or time.time() - state.get('seen', 0) >= HOST_ONLINE_TTL
@@ -1550,11 +1557,11 @@ def handler_factory(app):
                     state['_online'] = True
             acknowledged = []
             with app.db() as db:
-                db.execute("UPDATE commands SET result=? WHERE host=? AND result IS NULL AND action IN ('start_app','start_bridge','restart_client') AND created<?", (json.dumps({'ok': False, 'unknown': True, 'error': '客户端管理操作确认超时；不会自动重发'}), host, time.time() - 90))
+                db.execute("UPDATE commands SET result=? WHERE host=? AND result IS NULL AND action IN ('start_app','start_bridge','restart_client','restart_codex') AND created<?", (json.dumps({'ok': False, 'unknown': True, 'error': '客户端管理操作确认超时；不会自动重发'}), host, time.time() - 90))
                 for cid, result in data.get('results', {}).items():
                     if not isinstance(result, dict) or result.get('operationId') != cid or (not isinstance(result.get('ok'), bool)):
                         continue
-                    row = db.execute("SELECT action,result FROM commands WHERE id=? AND host=? AND thread='' AND action IN ('start_app','start_bridge','restart_client')", (cid, host)).fetchone()
+                    row = db.execute("SELECT action,result FROM commands WHERE id=? AND host=? AND thread='' AND action IN ('start_app','start_bridge','restart_client','restart_codex')", (cid, host)).fetchone()
                     if row:
                         clean = {key: result[key] for key in ('ok', 'accepted', 'operationId', 'clientRestart', 'unknown') if key in result}
                         if not clean['ok']:
@@ -1562,7 +1569,7 @@ def handler_factory(app):
                         cursor = db.execute("UPDATE commands SET result=?,text='' WHERE id=? AND host=? AND result IS NULL", (json.dumps(clean), cid, host))
                         changed |= cursor.rowcount > 0
                         acknowledged.append(cid)
-                rows = db.execute("SELECT id,thread,action,text FROM commands WHERE host=? AND thread='' AND result IS NULL AND action IN ('start_app','start_bridge','restart_client') AND created>? ORDER BY created LIMIT 16", (host, time.time() - 90)).fetchall()
+                rows = db.execute("SELECT id,thread,action,text FROM commands WHERE host=? AND thread='' AND result IS NULL AND action IN ('start_app','start_bridge','restart_client','restart_codex') AND created>? ORDER BY created LIMIT 16", (host, time.time() - 90)).fetchall()
             if changed:
                 app.signal()
             return self.response(200, {'protocol': 1, 'acknowledged': acknowledged, 'commands': [dict(zip(('id', 'thread', 'action', 'text'), row)) for row in rows]})

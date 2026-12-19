@@ -229,6 +229,8 @@ class MainWindow(QMainWindow):
         from desktop_client.native_apps import DesktopAppLauncher
         self.app_launcher = app_launcher or DesktopAppLauncher(processes=self.manager.processes)
         self.session = session
+        if session and getattr(session, 'control_link', None):
+            session.control_link.launcher = self.app_launcher
         self.shutdown_mode = None
         self.preferences = preferences or Preferences()
         initialize(self.preferences)
@@ -287,6 +289,13 @@ class MainWindow(QMainWindow):
         self.update_button = QPushButton('检查 CRB 更新')
         self.update_button.clicked.connect(self.open_relay_update)
         nav.addWidget(self.update_button)
+        self.codex_menu_button = None
+        self.codex_menu_button = QPushButton('Codex 启动与重启')
+        menu = QMenu(self.codex_menu_button)
+        menu.addAction('带参数启动 Codex', lambda: self.launch_native_app('codex'))
+        menu.addAction('带参数重启 Codex', self.restart_native_codex)
+        self.codex_menu_button.setMenu(menu)
+        nav.addWidget(self.codex_menu_button)
         self.tray_hint = QLabel()
         self.tray_hint.setWordWrap(True)
         self.tray_hint.setObjectName('muted')
@@ -795,6 +804,23 @@ class MainWindow(QMainWindow):
             return result
         self.submit('launch-app', launch_and_connect)
 
+    def restart_native_codex(self):
+        if self.busy_key or 'codex' not in self.manager.specs:
+            return
+        if QMessageBox.question(self, '带参数重启 Codex', '重启可能中断正在运行的任务。确认重启 Codex？', QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return
+        self.busy_key = 'app:codex'
+        self.set_controls_busy(True)
+        self.notice.setText('正在带参数重启 Codex…')
+
+        def restart_and_connect():
+            result = self.app_launcher.restart_codex()
+            if self.session and self.session.store.available('codex'):
+                self.session.stop(self.session.specs['codex'])
+                self.session.start(self.session.specs['codex'], remember=True)
+            return result
+        self.submit('launch-app', restart_and_connect)
+
     def close_native_app(self, key):
         if self.busy_key or key not in self.manager.specs:
             return
@@ -807,6 +833,8 @@ class MainWindow(QMainWindow):
         self.submit('close-app', lambda: self.app_launcher.close(key))
 
     def set_controls_busy(self, busy):
+        if self.codex_menu_button:
+            self.codex_menu_button.setDisabled(busy)
         for card in self.cards.values():
             if card.last:
                 card.update_status(card.last, busy)

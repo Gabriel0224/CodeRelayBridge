@@ -11,7 +11,7 @@ import uuid
 from desktop_client import VERSION
 from desktop_client.connections import atomic_json
 from desktop_client.reconnect import ConnectionRetry
-ACTIONS = frozenset({'start_app', 'start_bridge', 'restart_client'})
+ACTIONS = frozenset({'start_app', 'start_bridge', 'restart_client', 'restart_codex'})
 
 class ClientControlLink:
 
@@ -21,6 +21,7 @@ class ClientControlLink:
         self.opener = opener or urllib.request.build_opener(urllib.request.ProxyHandler({}))
         self.retry = {}
         self.receipts = {}
+        self.requested = set()
         self.lock = threading.Lock()
 
     def reset(self, key):
@@ -28,11 +29,14 @@ class ClientControlLink:
 
     def worker_connected(self, key, child):
         """Only fresh status from our own worker may suppress control polling."""
+        self.requested.discard(key)
         try:
             path = self.session.specs[key].runtime_file
             if path.stat().st_size > 64 * 1024:
                 return False
             state = json.loads(path.read_text(encoding='utf-8'))
+            if state.get('pid') == child.pid and state.get('app_control_pending') is True:
+                self.requested.add(key)
             return state.get('pid') == child.pid and state.get('phase') == 'running' and (state.get('desktop_connected') is True) and (0 <= time.time() - state['updated_at'] < 10)
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             return False
@@ -50,7 +54,7 @@ class ClientControlLink:
     def execute(self, key, command):
         cid = str(uuid.UUID(str(command['id'])))
         action = command.get('action')
-        if action not in ACTIONS or command.get('thread') or command.get('text') not in ('', '{}'):
+        if action not in ACTIONS or command.get('thread') or command.get('text') not in ('', '{}') or (action == 'restart_codex' and (key != 'codex' or command.get('payload'))):
             return {'ok': False, 'operationId': cid, 'error': 'Unsupported client control operation'}
         path, journal = self._journal(key)
         if cid in journal:
@@ -65,11 +69,15 @@ class ClientControlLink:
         try:
             if self.session.closing:
                 raise RuntimeError('Client is closing')
-            if action == 'start_app':
+            if action in ('start_app', 'restart_codex'):
                 if self.launcher is None:
                     from desktop_client.native_apps import DesktopAppLauncher
                     self.launcher = DesktopAppLauncher()
-                self.launcher.launch(key)
+                if action == 'restart_codex':
+                    self.launcher.restart_codex()
+                    self.session.stop(self.session.specs[key])
+                else:
+                    self.launcher.launch(key)
                 self.session.start(self.session.specs[key], remember=True)
             elif action == 'start_bridge':
                 self.session.start(self.session.specs[key], remember=True)
@@ -90,7 +98,7 @@ class ClientControlLink:
                 child = self.session.children.get(key)
                 alive = child is not None and child.poll() is None
                 connected = alive and self.worker_connected(key, child)
-                if connected and (not self.receipts.get(key)):
+                if connected and key not in self.requested and (not self.receipts.get(key)):
                     continue
                 budget = self.retry.setdefault(key, ConnectionRetry())
                 if not budget.begin('relay'):
@@ -105,7 +113,7 @@ class ClientControlLink:
                     if not isinstance(support, dict) or support.get('protocol') != 1 or support.get('controlHeartbeat') is not True:
                         raise ValueError('Server does not support client control heartbeats')
                     results = dict(self.receipts.get(key, {}))
-                    payload = {'host': cfg['host_id'], 'label': cfg['label'], 'controlHeartbeat': True, 'clientControl': {'protocol': 1, 'version': VERSION, 'controlOnly': not connected, 'launchApp': True, 'startBridge': True, 'restartClient': True, 'retryExhausted': bool(entry.get('retry_exhausted'))}, 'results': results}
+                    payload = {'host': cfg['host_id'], 'label': cfg['label'], 'controlHeartbeat': True, 'clientControl': {'protocol': 1, 'version': VERSION, 'controlOnly': not connected, 'launchApp': True, 'startBridge': True, 'restartClient': True, 'restartCodex': key == 'codex', 'retryExhausted': bool(entry.get('retry_exhausted'))}, 'results': results}
                     request = urllib.request.Request(endpoint, data=json.dumps(payload, separators=(',', ':')).encode(), headers={**headers, 'Content-Type': 'application/json'})
                     with self.opener.open(request, timeout=5) as response:
                         reply = json.loads(response.read(64 * 1024 + 1))

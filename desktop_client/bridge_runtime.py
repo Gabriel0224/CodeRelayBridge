@@ -217,6 +217,8 @@ class SyncMeter:
                         continue
                     meter.catalog_sync.acknowledge(value)
                     break
+                with meter.lock:
+                    meter.state['app_control_pending'] = value.get('appControlPending') is True
                 meter.retry.success('relay')
                 if meter.client_control:
                     meter.client_control.acknowledge(fullurl)
@@ -392,7 +394,7 @@ def run_worker(key):
     meter = SyncMeter(key, cfg, logger=logger)
     boot_mark('worker.meter-ready')
     from desktop_client.remote_control import RemoteClientControl
-    meter.client_control = RemoteClientControl(owner)
+    meter.client_control = RemoteClientControl(owner, key)
     meter.state.update(owner_pid=owner['pid'], owner_created=owner['created'])
     meter.publish()
     boot_mark('worker.state-published')

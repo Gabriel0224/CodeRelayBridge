@@ -280,6 +280,28 @@ class DesktopAppLauncher:
         self.sleep, self.clock = (sleep, clock)
         self.lock = threading.Lock()
 
+    def restart_codex(self, timeout=15):
+        """Resolve a usable launcher before requesting a non-forced exit."""
+        with self.lock:
+            target = self.finder('codex')
+            if target.args != CODEX_CONNECTION_ARGS:
+                raise ClientError('未找到支持面板连接的 Codex 启动项。')
+            roots = desktop_roots('codex', self.processes())
+            if roots:
+                self.stop('codex', roots)
+                deadline = self.clock() + timeout
+                while native_app_running('codex', self.processes()):
+                    if self.clock() >= deadline:
+                        raise ClientError('Codex 尚未退出，请检查原窗口。未强制结束。')
+                    self.sleep(0.2)
+            self.start(target)
+            deadline = self.clock() + timeout
+            while not native_app_running('codex', self.processes()):
+                if self.clock() >= deadline:
+                    raise ClientError('未检测到 Codex 启动，请检查原窗口。')
+                self.sleep(0.2)
+            return 'Codex 已带参数启动，正在检查面板连接。'
+
     def launch(self, key, timeout=10):
         if key not in TITLES:
             raise ClientError('该应用尚未支持从客户端启动。')
